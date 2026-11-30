@@ -69,7 +69,7 @@ export const createDefaultRecessoConfig = (startYear, servidores = []) => {
     id,
     startYear: Number(startYear),
     servidoresPorDia: DEFAULT_RECESSO_LIMITS.servidoresPorDia,
-    horasLimiteDia: DEFAULT_RECESSO_LIMITS.horasLimiteDia,
+    horasLimiteDia: 9,
     horasLimiteMes: DEFAULT_RECESSO_LIMITS.horasLimiteMes,
     aptos,
     // { [servidorNome]: string[] (lista de datas ISO em que NÃO pode trabalhar) }
@@ -103,6 +103,7 @@ export const normalizeRecessoConfig = (raw, fallbackStartYear = 2026) => {
           .map((item) => ({
             servidor: String(item.servidor),
             tipo: item.tipo === "fixa" ? "fixa" : "sorteio",
+            horas: clampInt(item.horas, 1, 24, 0) || undefined,
           }));
       }
     }
@@ -112,7 +113,7 @@ export const normalizeRecessoConfig = (raw, fallbackStartYear = 2026) => {
     id,
     startYear: parsedYear,
     servidoresPorDia: clampInt(raw?.servidoresPorDia, 1, 10, DEFAULT_RECESSO_LIMITS.servidoresPorDia),
-    horasLimiteDia: clampInt(raw?.horasLimiteDia, 1, 24, DEFAULT_RECESSO_LIMITS.horasLimiteDia),
+    horasLimiteDia: clampInt(raw?.horasLimiteDia, 1, 24, 9),
     horasLimiteMes: clampInt(raw?.horasLimiteMes, 1, 300, DEFAULT_RECESSO_LIMITS.horasLimiteMes),
     aptos,
     indisponiveisPorServidor,
@@ -163,9 +164,10 @@ export const getServerRecessoStats = (config) => {
       if (entry.tipo === "fixa") s.diasFixos += 1;
       else s.diasSorteio += 1;
 
-      if (monthKey === decKey) s.horasDezembro += horasDia;
-      else if (monthKey === janKey) s.horasJaneiro += horasDia;
-      s.horasTotal += horasDia;
+      const entryHours = clampInt(entry.horas, 1, horasDia, horasDia);
+      if (monthKey === decKey) s.horasDezembro += entryHours;
+      else if (monthKey === janKey) s.horasJaneiro += entryHours;
+      s.horasTotal += entryHours;
     }
   }
 
@@ -194,7 +196,7 @@ export const canAssignServerOnDate = (config, servidorNome, dateIso, statsMap = 
   const isDec = monthKey.endsWith("-12");
   const currentMonthHours = isDec ? serverStats.horasDezembro : serverStats.horasJaneiro;
 
-  if (currentMonthHours + config.horasLimiteDia > config.horasLimiteMes) {
+  if (currentMonthHours + 1 > config.horasLimiteMes) {
     return { ok: false, reason: "Limite mensal de horas atingido" };
   }
 
@@ -225,6 +227,7 @@ export const drawRecessoDay = (config, dateIso, randomFn = Math.random) => {
   const selected = candidates.slice(0, slotsRemaining).map((c) => ({
     servidor: c.nome,
     tipo: "sorteio",
+    horas: config.horasLimiteDia,
   }));
 
   const nextConfig = {

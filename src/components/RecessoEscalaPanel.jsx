@@ -19,6 +19,40 @@ const StatusBadge = ({ tipo }) =>
     </span>
   );
 
+const RecessoEntry = ({ entry, dateIso, canEdit, onRemove, onHoursChange, maxHours }) => (
+  <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-100 px-3 py-1.5">
+    <div className="flex items-center gap-2">
+      <StatusBadge tipo={entry.tipo} />
+      <span className="text-sm font-bold text-slate-700">{entry.servidor}</span>
+      {canEdit ? (
+        <label className="flex items-center gap-1 text-xs text-slate-500">
+          <input
+            type="number"
+            min="1"
+            max={maxHours}
+            value={entry.horas ?? maxHours}
+            onChange={(event) => onHoursChange(dateIso, entry.servidor, event.target.value)}
+            className="w-14 rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-center text-xs font-bold text-slate-700"
+            aria-label={`Horas de ${entry.servidor} em ${dateIso}`}
+          />
+          h
+        </label>
+      ) : (
+        <span className="text-xs text-slate-500">{entry.horas ?? maxHours}h</span>
+      )}
+    </div>
+    {canEdit && (
+      <button
+        onClick={() => onRemove(dateIso, entry.servidor)}
+        className="text-rose-400 hover:text-rose-600 p-1 rounded-lg hover:bg-rose-50 transition-colors"
+        aria-label={`Remover ${entry.servidor} de ${dateIso}`}
+      >
+        <Trash2 size={13} />
+      </button>
+    )}
+  </div>
+);
+
 const RecessoEscalaPanel = ({ config, onChange, canEdit }) => {
   const dates = getRecessoDates(config.startYear);
   const stats = getServerRecessoStats(config);
@@ -34,6 +68,22 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit }) => {
     onChange(next);
   };
 
+  const updateEntryHours = (dateIso, servidorNome, rawHours) => {
+    const parsed = Number.parseInt(rawHours, 10);
+    if (!Number.isFinite(parsed)) return;
+    const horas = Math.min(config.horasLimiteDia, Math.max(1, parsed));
+    const next = {
+      ...config,
+      escalaPorDia: {
+        ...(config.escalaPorDia || {}),
+        [dateIso]: (config.escalaPorDia?.[dateIso] || []).map((entry) =>
+          entry.servidor === servidorNome ? { ...entry, horas } : entry,
+        ),
+      },
+    };
+    onChange(next);
+  };
+
   const addFixed = (dateIso, servidorNome) => {
     if (!servidorNome) return;
     const current = config.escalaPorDia?.[dateIso] || [];
@@ -43,7 +93,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit }) => {
       ...config,
       escalaPorDia: {
         ...(config.escalaPorDia || {}),
-        [dateIso]: [...current, { servidor: servidorNome, tipo: "fixa" }],
+        [dateIso]: [...current, { servidor: servidorNome, tipo: "fixa", horas: config.horasLimiteDia }],
       },
     });
   };
@@ -100,23 +150,15 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit }) => {
                   <p className="text-xs text-slate-400 italic">Nenhum servidor escalado.</p>
                 ) : (
                   entries.map((entry) => (
-                    <div
+                    <RecessoEntry
                       key={entry.servidor}
-                      className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-100 px-3 py-1.5"
-                    >
-                      <div className="flex items-center gap-2">
-                        <StatusBadge tipo={entry.tipo} />
-                        <span className="text-sm font-bold text-slate-700">{entry.servidor}</span>
-                      </div>
-                      {canEdit && (
-                        <button
-                          onClick={() => removeEntry(data, entry.servidor)}
-                          className="text-rose-400 hover:text-rose-600 p-1 rounded-lg hover:bg-rose-50 transition-colors"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      )}
-                    </div>
+                      entry={entry}
+                      dateIso={data}
+                      canEdit={canEdit}
+                      onRemove={removeEntry}
+                      onHoursChange={updateEntryHours}
+                      maxHours={config.horasLimiteDia}
+                    />
                   ))
                 )}
               </div>
