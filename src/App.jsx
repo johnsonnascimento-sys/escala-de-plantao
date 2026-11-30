@@ -470,7 +470,7 @@ const App = () => {
         return;
       }
 
-      if (event.key === STORAGE_KEYS.overrides || event.key === STORAGE_KEYS.servers || event.key === STORAGE_KEYS.compensationRules || event.key === STORAGE_KEYS.meta || event.key === null) {
+      if (event.key === STORAGE_KEYS.overrides || event.key === STORAGE_KEYS.servers || event.key === STORAGE_KEYS.compensationRules || event.key === STORAGE_KEYS.recessos || event.key === STORAGE_KEYS.meta || event.key === null) {
         syncNow();
       }
     };
@@ -1029,6 +1029,7 @@ const App = () => {
           <button onClick={() => setActiveTab("escala")} className={`flex-1 md:flex-none px-6 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${activeTab === "escala" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-500 hover:bg-slate-50"}`}><Briefcase size={16} /> Escala</button>
           <button onClick={() => setActiveTab("ferias")} className={`flex-1 md:flex-none px-6 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${activeTab === "ferias" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-500 hover:bg-slate-50"}`}><Palmtree size={16} /> Ferias</button>
           <button onClick={() => setActiveTab("feriados")} className={`flex-1 md:flex-none px-6 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${activeTab === "feriados" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-500 hover:bg-slate-50"}`}><Flag size={16} /> Feriados</button>
+          <button onClick={() => setActiveTab("recesso")} className={`flex-1 md:flex-none px-6 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${activeTab === "recesso" ? "bg-cyan-600 text-white shadow-sm" : "text-slate-500 hover:bg-slate-50"}`}><CalendarClock size={16} /> Recesso</button>
           <button onClick={() => setActiveTab("admin")} className={`flex-1 md:flex-none px-6 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${activeTab === "admin" ? "bg-slate-900 text-white shadow-sm" : "text-slate-500 hover:bg-slate-50"}`}><PencilLine size={16} /> Painel admin</button>
         </div>
 
@@ -1036,6 +1037,14 @@ const App = () => {
           {activeTab === "escala" && <TabEscala servidores={servidores} servidorSelecionado={servidorSelecionado} setServidorSelecionado={setServidorSelecionado} mesAtivo={mesAtivo} setMesAtivo={setMesAtivo} plantoesFiltrados={plantoesFiltrados} statsGlobais={statsGlobais} bancoHorasStats={bancoHorasStats} />}
           {activeTab === "ferias" && <TabFerias servidores={servidores} />}
           {activeTab === "feriados" && <TabFeriados />}
+          {activeTab === "recesso" && (
+            <TabRecesso
+              recessos={recessos}
+              onSave={handleSaveRecessos}
+              servidoresGlobais={servidores}
+              canEdit={canEdit}
+            />
+          )}
           {activeTab === "admin" && (
             <>
               <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
