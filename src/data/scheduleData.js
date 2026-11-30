@@ -29,6 +29,13 @@ export const defaultServidores = [
     indisponibilidadesPlantao: [["2026-04-13", "2026-08-14"]],
   },
   {
+    nome: "BRUNO BRUMAN",
+    cargo: "Chefe da Assessoria Jurídica",
+    active: false,
+    ferias: [],
+    impedimentos: [],
+  },
+  {
     nome: "CLAUDIA MARIA",
     cargo: "Técnica Judiciária/FC2",
     ferias: [["2026-01-19", "2026-01-23"]],

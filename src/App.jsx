@@ -126,8 +126,9 @@ const emptyStats = () => ({
 });
 
 const TabEscala = ({ servidores, servidorSelecionado, setServidorSelecionado, mesAtivo, setMesAtivo, plantoesFiltrados, statsGlobais, bancoHorasStats }) => {
+  const servidoresAtivos = servidores.filter((servidor) => servidor.active !== false);
   const maxPontosPrevistos = Math.max(
-    ...servidores.map((servidor) => statsGlobais[servidor.nome]?.previstoAnual.pontos || 0),
+    ...servidoresAtivos.map((servidor) => statsGlobais[servidor.nome]?.previstoAnual.pontos || 0),
     1,
   );
 
@@ -137,7 +138,7 @@ const TabEscala = ({ servidores, servidorSelecionado, setServidorSelecionado, me
         <Filter size={16} />
         <button onClick={() => setServidorSelecionado("Todos")} className={`px-4 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${servidorSelecionado === "Todos" ? "bg-indigo-600 text-white shadow-md" : "bg-slate-50 text-slate-500 hover:bg-slate-100"}`}>TODOS</button>
         <button onClick={() => setServidorSelecionado(SERVIDOR_A_DEFINIR)} className={`px-4 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${servidorSelecionado === SERVIDOR_A_DEFINIR ? "bg-amber-500 text-white shadow-md" : "bg-amber-50 text-amber-700 hover:bg-amber-100"}`}>A DEFINIR</button>
-        {servidores.map((servidor) => (
+        {servidoresAtivos.map((servidor) => (
           <button key={servidor.nome} onClick={() => setServidorSelecionado(servidor.nome)} className={`px-4 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${servidorSelecionado === servidor.nome ? "bg-indigo-600 text-white shadow-md" : "bg-slate-50 text-slate-500 hover:bg-slate-100"}`}>
             {servidor.nome.split(" ")[0]}
           </button>
@@ -176,7 +177,7 @@ const TabEscala = ({ servidores, servidorSelecionado, setServidorSelecionado, me
             </div>
           </div>
           <div className="space-y-4">
-            {servidores.map((servidor) => {
+            {servidoresAtivos.map((servidor) => {
               const data = statsGlobais[servidor.nome] || emptyStats();
               const realizados = data.realizados.pontos;
               const previstos = data.previstoAnual.pontos;
@@ -202,7 +203,7 @@ const TabEscala = ({ servidores, servidorSelecionado, setServidorSelecionado, me
         <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
           <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2 text-xs uppercase tracking-widest border-b pb-4"><CalendarClock size={16} className="text-amber-500" /> Banco de horas</h3>
           <div className="space-y-3">
-            {servidores.map((servidor) => {
+            {servidoresAtivos.map((servidor) => {
               const data = bancoHorasStats[servidor.nome] || { minutosConfirmados: 0, plantoesPendentes: 0 };
               return (
                 <div key={servidor.nome} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[10px] font-bold">
@@ -230,7 +231,7 @@ const TabEscala = ({ servidores, servidorSelecionado, setServidorSelecionado, me
 
 const TabFerias = ({ servidores }) => (
   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-    {servidores.map((servidor) => (
+    {servidores.filter((servidor) => servidor.active !== false).map((servidor) => (
       <div key={servidor.nome} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center text-slate-500"><Users size={18} /></div>
@@ -590,7 +591,7 @@ const App = () => {
       startY: 26,
       margin: { left: margin, right: margin },
       head: [["Servidor", "Plantoes realizados", "Pts realizados", "Valor realizado", "Plantoes previstos no ano", "Pts previstos no ano", "Valor previsto no ano"]],
-      body: servidores.map((servidor) => {
+      body: servidores.filter((servidor) => servidor.active !== false).map((servidor) => {
         const stat = statsGlobais[servidor.nome] || emptyStats();
         return [
           servidor.nome,
@@ -612,7 +613,7 @@ const App = () => {
       startY: 26,
       margin: { left: margin, right: margin },
       head: [["Servidor", "Horas confirmadas", "Plantoes pendentes"]],
-      body: servidores.map((servidor) => {
+      body: servidores.filter((servidor) => servidor.active !== false).map((servidor) => {
         const stat = bancoHorasStats[servidor.nome] || { minutosConfirmados: 0, plantoesPendentes: 0 };
         return [servidor.nome, formatMinutesAsHours(stat.minutosConfirmados), String(stat.plantoesPendentes)];
       }),

@@ -199,12 +199,23 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
               </label>
               <label className="text-xs font-bold text-slate-600">
                 Titular
-                <input
+                <select
                   value={role.titular}
                   disabled={!canEdit}
-                  onChange={(event) => updateSubstitutionRole(role.id, (current) => ({ ...current, titular: event.target.value }))}
+                  onChange={(event) => updateSubstitutionRole(role.id, (current) => ({
+                    ...current,
+                    titular: event.target.value,
+                    elegiveis: current.elegiveis.filter((name) => name !== event.target.value),
+                  }))}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 disabled:bg-slate-50"
-                />
+                >
+                  <option value="" disabled>Selecione uma pessoa cadastrada</option>
+                  {(servidoresGlobais || []).map((server) => (
+                    <option key={server.nome} value={server.nome}>
+                      {server.nome}{server.active === false ? " (inativo)" : ""}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label className="text-xs font-bold text-slate-600">
                 Peso de equilíbrio
@@ -232,7 +243,7 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
             <div>
               <p className="mb-2 text-xs font-black uppercase tracking-wider text-slate-500">Servidores elegíveis</p>
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {servidoresList.filter((server) => config.aptos.includes(server.nome)).map((server) => {
+                {servidoresList.filter((server) => config.aptos.includes(server.nome) && server.nome !== role.titular).map((server) => {
                   const checked = (role.elegiveis || []).includes(server.nome);
                   return (
                     <label key={server.nome} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${checked ? "border-cyan-300 bg-cyan-50" : "border-slate-200"} ${!canEdit ? "opacity-60" : "cursor-pointer"}`}>

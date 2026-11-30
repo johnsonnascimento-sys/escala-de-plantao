@@ -70,6 +70,10 @@ export const createDefaultRecessoConfig = (startYear, servidores = []) => {
   const aptos = (Array.isArray(servidores) ? servidores : [])
     .filter((s) => s && s.active !== false && s.nome)
     .map((s) => s.nome);
+  const cargosSubstituicao = DEFAULT_RECESSO_SUBSTITUTION_ROLES.map((role) => ({
+    ...role,
+    elegiveis: role.id === "setor-administrativo" ? aptos.filter((name) => name !== role.titular) : [],
+  }));
 
   return {
     id,
@@ -82,10 +86,7 @@ export const createDefaultRecessoConfig = (startYear, servidores = []) => {
     indisponiveisPorServidor: {},
     // { [dataISO]: Array<{ servidor: string, tipo: "fixa" | "sorteio" }> }
     escalaPorDia: {},
-    cargosSubstituicao: DEFAULT_RECESSO_SUBSTITUTION_ROLES.map((role) => ({
-      ...role,
-      elegiveis: role.id === "setor-administrativo" ? [...aptos] : [],
-    })),
+    cargosSubstituicao,
     substituicoesPorDia: {},
   };
 };
@@ -130,8 +131,8 @@ export const normalizeRecessoConfig = (raw, fallbackStartYear = 2026) => {
       exigeDireito: defaultRole.exigeDireito,
       pesoEquilibrio: clampInt(saved?.pesoEquilibrio, 1, 100, defaultRole.pesoEquilibrio),
       elegiveis: Array.isArray(saved?.elegiveis)
-        ? [...new Set(saved.elegiveis.filter(Boolean).map(String))]
-        : (defaultRole.id === "setor-administrativo" ? [...aptos] : []),
+        ? [...new Set(saved.elegiveis.filter(Boolean).map(String))].filter((name) => name !== String(saved?.titular ?? defaultRole.titular))
+        : (defaultRole.id === "setor-administrativo" ? aptos.filter((name) => name !== defaultRole.titular) : []),
     };
   });
 
