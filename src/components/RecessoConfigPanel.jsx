@@ -225,28 +225,9 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
               {role.exigeDireito ? "Exige bacharelado em Direito; marque apenas servidores que atendam ao requisito." : "Elegibilidade configurável conforme os requisitos do cargo."}
             </div>
 
-            <div>
-              <p className="mb-2 text-xs font-black uppercase tracking-wider text-slate-500">Datas em que o titular estará ausente</p>
-              <div className="flex flex-wrap gap-1.5">
-                {recessoDates.map(({ iso, label }) => {
-                  const marked = (role.ausencias || []).includes(iso);
-                  return (
-                    <button
-                      key={iso}
-                      type="button"
-                      disabled={!canEdit}
-                      onClick={() => updateSubstitutionRole(role.id, (current) => ({
-                        ...current,
-                        ausencias: marked ? current.ausencias.filter((date) => date !== iso) : [...current.ausencias, iso].sort(),
-                      }))}
-                      className={`rounded-lg border px-2 py-1 text-xs font-bold ${marked ? "border-amber-400 bg-amber-100 text-amber-800" : "border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100"} disabled:opacity-50`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              A ausência será inferida pela escala sorteada: quando o titular não estiver entre os servidores escalados no dia, o sistema proporá um substituto presente e elegível.
+            </p>
 
             <div>
               <p className="mb-2 text-xs font-black uppercase tracking-wider text-slate-500">Servidores elegíveis</p>

@@ -333,7 +333,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
             >
               <Trash2 size={15} /> Limpar propostas
             </button>
-            <p className="text-xs text-cyan-900">Considera os servidores escalados em cada dia, as ausências e a elegibilidade de cada cargo.</p>
+            <p className="text-xs text-cyan-900">Se o titular não estiver na escala do dia, a proposta é sorteada entre os servidores presentes e elegíveis.</p>
           </div>
           {substitutionMessage && <p className="mt-3 text-xs font-semibold text-cyan-900">{substitutionMessage}</p>}
         </div>

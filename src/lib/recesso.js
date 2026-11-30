@@ -85,7 +85,6 @@ export const createDefaultRecessoConfig = (startYear, servidores = []) => {
     cargosSubstituicao: DEFAULT_RECESSO_SUBSTITUTION_ROLES.map((role) => ({
       ...role,
       elegiveis: role.id === "setor-administrativo" ? [...aptos] : [],
-      ausencias: [],
     })),
     substituicoesPorDia: {},
   };
@@ -126,15 +125,13 @@ export const normalizeRecessoConfig = (raw, fallbackStartYear = 2026) => {
     const saved = rawRoles?.find((role) => role?.id === defaultRole.id);
     return {
       ...defaultRole,
-      ...(saved || {}),
-      nome: String(saved?.nome || defaultRole.nome),
+      nome: defaultRole.nome,
       titular: String(saved?.titular ?? defaultRole.titular),
       exigeDireito: defaultRole.exigeDireito,
       pesoEquilibrio: clampInt(saved?.pesoEquilibrio, 1, 100, defaultRole.pesoEquilibrio),
       elegiveis: Array.isArray(saved?.elegiveis)
         ? [...new Set(saved.elegiveis.filter(Boolean).map(String))]
         : (defaultRole.id === "setor-administrativo" ? [...aptos] : []),
-      ausencias: Array.isArray(saved?.ausencias) ? [...new Set(saved.ausencias.filter(Boolean).map(String))].sort() : [],
     };
   });
 
@@ -352,14 +349,14 @@ export const drawRecessoSubstitutions = (config, randomFn = Math.random) => {
   for (const { data } of days) {
     const dayEntries = [...(substitutions[data] || [])];
     const assignedToday = new Set(dayEntries.map((entry) => entry.servidor));
+    const staffOnDuty = new Set((config.escalaPorDia?.[data] || []).map((entry) => entry.servidor));
     const absentRoles = roles
-      .filter((role) => (role.ausencias || []).includes(data))
+      .filter((role) => !staffOnDuty.has(role.titular))
       .sort((a, b) => a.id.localeCompare(b.id));
 
     for (const role of absentRoles) {
       if (dayEntries.some((entry) => entry.cargoId === role.id)) continue;
-      const staffOnDuty = config.escalaPorDia?.[data] || [];
-      const candidates = staffOnDuty
+      const candidates = (config.escalaPorDia?.[data] || [])
         .map((entry) => entry.servidor)
         .filter((name) => name !== role.titular && (role.elegiveis || []).includes(name) && !assignedToday.has(name))
         .map((name) => ({
