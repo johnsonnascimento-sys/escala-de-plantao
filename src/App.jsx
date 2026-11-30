@@ -31,6 +31,8 @@ import AdminDrawPanel from "./components/AdminDrawPanel";
 import AdminCompensationRulesPanel from "./components/AdminCompensationRulesPanel";
 import AdminServersPanel from "./components/AdminServersPanel";
 import PlantaoCard from "./components/PlantaoCard";
+import TabRecesso from "./components/TabRecesso";
+import { normalizeRecessosMap } from "./lib/recesso";
 import { NOMES_MESES, SERVIDOR_A_DEFINIR, defaultServidores, feriadosPortaria, plantoesBase } from "./data/scheduleData";
 import {
   calculateCreditedMinutes,
@@ -303,6 +305,9 @@ const App = () => {
   const [compensationRules, setCompensationRules] = useState(() =>
     hasRemotePersistence ? normalizeRulesOrDefault(null) : normalizeRulesOrDefault(readStoredJson(STORAGE_KEYS.compensationRules, null)),
   );
+  const [recessos, setRecessos] = useState(() =>
+    hasRemotePersistence ? {} : normalizeRecessosMap(readStoredJson(STORAGE_KEYS.recessos, {})),
+  );
   const [ruleForm, setRuleForm] = useState(createRuleForm);
   const [ruleMessage, setRuleMessage] = useState("");
   const [serverForm, setServerForm] = useState(createServerForm());
@@ -324,6 +329,7 @@ const App = () => {
   const overridesRef = useRef(overrides);
   const serverRowsRef = useRef(serverRows);
   const compensationRulesRef = useRef(compensationRules);
+  const recessosRef = useRef(recessos);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -337,6 +343,10 @@ const App = () => {
   useEffect(() => {
     compensationRulesRef.current = compensationRules;
   }, [compensationRules]);
+
+  useEffect(() => {
+    recessosRef.current = recessos;
+  }, [recessos]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -381,6 +391,7 @@ const App = () => {
     const nextOverrides = (persisted.overrides || []).map(normalizeOverrideRecord);
     const nextServers = (persisted.servers || []).map(normalizeServerRecord);
     const nextCompensationRules = normalizeRulesOrDefault(persisted.compensationRules);
+    const nextRecessos = normalizeRecessosMap(persisted.recessos);
     const nextMeta = persisted.localMeta || null;
     const messageFromRemoteUpdatedAt = persisted.remoteUpdatedAt
       ? `Persistencia remota ativa. Ultima sincronizacao em ${new Date(persisted.remoteUpdatedAt).toLocaleString("pt-BR")}.`
