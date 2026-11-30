@@ -1,4 +1,5 @@
-import { Settings2, Users, Clock, CalendarOff, BriefcaseBusiness, Scale } from "lucide-react";
+import { Settings2, Users, Clock, CalendarOff, BriefcaseBusiness, Scale, RotateCcw } from "lucide-react";
+import { DEFAULT_RECESSO_SUBSTITUTION_ROLES } from "../lib/recesso";
 
 const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) => {
   const handleInt = (field, value, min, max) => {
@@ -32,6 +33,17 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
       role.id === roleId ? updater(role) : role,
     );
     onChange({ ...config, cargosSubstituicao });
+  };
+
+  const resetSubstitutionWeights = () => {
+    const defaultsById = new Map(DEFAULT_RECESSO_SUBSTITUTION_ROLES.map((role) => [role.id, role.pesoEquilibrio]));
+    onChange({
+      ...config,
+      cargosSubstituicao: (config.cargosSubstituicao || []).map((role) => ({
+        ...role,
+        pesoEquilibrio: defaultsById.get(role.id) ?? role.pesoEquilibrio,
+      })),
+    });
   };
 
   const recessoDates = (() => {
@@ -182,12 +194,17 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
 
       {/* Substituições de cargos */}
       <div className="space-y-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex items-center gap-3">
-          <BriefcaseBusiness size={18} className="text-cyan-600" />
-          <div>
-            <h3 className="text-lg font-black text-slate-800">Substituições de cargos</h3>
-            <p className="mt-1 text-xs text-slate-500">O sistema gera uma proposta depois da escala diária. A designação formal é feita em seguida.</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <BriefcaseBusiness size={18} className="text-cyan-600" />
+            <div>
+              <h3 className="text-lg font-black text-slate-800">Substituições de cargos</h3>
+              <p className="mt-1 text-xs text-slate-500">O sistema gera uma proposta depois da escala diária. A designação formal é feita em seguida.</p>
+            </div>
           </div>
+          <button type="button" disabled={!canEdit} onClick={resetSubstitutionWeights} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
+            <RotateCcw size={14} /> Restaurar pesos padrão
+          </button>
         </div>
 
         {(config.cargosSubstituicao || []).map((role) => (
@@ -220,12 +237,21 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
               <label className="text-xs font-bold text-slate-600">
                 Peso de equilíbrio
                 <input
-                  type="number"
-                  min="1"
+                  type="text"
+                  inputMode="decimal"
+                  min="0,01"
                   max="100"
-                  value={role.pesoEquilibrio}
+                  value={String(role.pesoEquilibrio).replace(".", ",")}
                   disabled={!canEdit}
-                  onChange={(event) => updateSubstitutionRole(role.id, (current) => ({ ...current, pesoEquilibrio: Math.min(100, Math.max(1, Number.parseInt(event.target.value, 10) || 1)) }))}
+                  onChange={(event) => {
+                    const value = event.target.value.replace(/[^\d.,]/g, "").replace(/(,|\.)(?=.*[,.])/g, "");
+                    updateSubstitutionRole(role.id, (current) => ({ ...current, pesoEquilibrio: value === "" || value === "," || value === "." ? current.pesoEquilibrio : value.replace(",", ".") }));
+                  }}
+                  onBlur={() => updateSubstitutionRole(role.id, (current) => {
+                    const parsed = Number(String(current.pesoEquilibrio).replace(",", "."));
+                    const normalized = Number.isFinite(parsed) ? Math.round(Math.min(100, Math.max(0.01, parsed)) * 100) / 100 : 1;
+                    return { ...current, pesoEquilibrio: normalized };
+                  })}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 disabled:bg-slate-50"
                 />
               </label>
@@ -266,7 +292,7 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
             </div>
           </section>
         ))}
-        <p className="text-xs text-slate-500">O peso é relativo: com todos os cargos em 1, o sorteio equilibra a quantidade de substituições. Aumente o peso de um cargo se a retribuição estimada por dia for maior.</p>
+        <p className="text-xs text-slate-500">O peso é proporcional ao valor da substituição. Padrões: Diretoria 4,71; Assessoria Jurídica 3,36; Setor Administrativo 1,00. O sorteio distribui as propostas pelo total ponderado de cada servidor.</p>
       </div>
     </div>
   );

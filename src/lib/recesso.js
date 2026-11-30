@@ -7,8 +7,8 @@ export const DEFAULT_RECESSO_LIMITS = {
 };
 
 export const DEFAULT_RECESSO_SUBSTITUTION_ROLES = [
-  { id: "diretoria-secretaria", nome: "Diretoria de Secretaria", titular: "PAULA DAVERIO", exigeDireito: true, pesoEquilibrio: 1 },
-  { id: "assessoria-juridica", nome: "Chefia da Assessoria Jurídica", titular: "BRUNO BRUMAN", exigeDireito: true, pesoEquilibrio: 1 },
+  { id: "diretoria-secretaria", nome: "Diretoria de Secretaria", titular: "PAULA DAVERIO", exigeDireito: true, pesoEquilibrio: 4.71 },
+  { id: "assessoria-juridica", nome: "Chefia da Assessoria Jurídica", titular: "BRUNO BRUMAN", exigeDireito: true, pesoEquilibrio: 3.36 },
   { id: "setor-administrativo", nome: "Chefia do Setor Administrativo", titular: "JOHNSON TEIXEIRA", exigeDireito: false, pesoEquilibrio: 1 },
 ];
 
@@ -63,6 +63,12 @@ export const clampInt = (value, min, max, fallback) => {
   const parsed = Number.parseInt(value, 10);
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(max, Math.max(min, parsed));
+};
+
+export const clampWeight = (value, min, max, fallback) => {
+  const parsed = Number(String(value ?? "").replace(",", "."));
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.round(Math.min(max, Math.max(min, parsed)) * 100) / 100;
 };
 
 export const createDefaultRecessoConfig = (startYear, servidores = []) => {
@@ -129,7 +135,7 @@ export const normalizeRecessoConfig = (raw, fallbackStartYear = 2026) => {
       nome: defaultRole.nome,
       titular: String(saved?.titular ?? defaultRole.titular),
       exigeDireito: defaultRole.exigeDireito,
-      pesoEquilibrio: clampInt(saved?.pesoEquilibrio, 1, 100, defaultRole.pesoEquilibrio),
+      pesoEquilibrio: clampWeight(saved?.pesoEquilibrio, 0.01, 100, defaultRole.pesoEquilibrio),
       elegiveis: Array.isArray(saved?.elegiveis)
         ? [...new Set(saved.elegiveis.filter(Boolean).map(String))].filter((name) => name !== String(saved?.titular ?? defaultRole.titular))
         : (defaultRole.id === "setor-administrativo" ? aptos.filter((name) => name !== defaultRole.titular) : []),
@@ -148,7 +154,7 @@ export const normalizeRecessoConfig = (raw, fallbackStartYear = 2026) => {
             titular: String(entry.titular || ""),
             servidor: String(entry.servidor),
             tipo: entry.tipo === "manual" ? "manual" : "proposta",
-            pesoEquilibrio: clampInt(entry.pesoEquilibrio, 1, 100, 1),
+            pesoEquilibrio: clampWeight(entry.pesoEquilibrio, 0.01, 100, 1),
           }));
       }
     }
@@ -343,7 +349,7 @@ export const drawRecessoSubstitutions = (config, randomFn = Math.random) => {
   for (const entries of Object.values(config.substituicoesPorDia || {})) {
     for (const entry of entries || []) {
       if (entry.tipo !== "manual") continue;
-      balance.set(entry.servidor, (balance.get(entry.servidor) || 0) + (entry.pesoEquilibrio || 1));
+      balance.set(entry.servidor, (balance.get(entry.servidor) || 0) + clampWeight(entry.pesoEquilibrio, 0.01, 100, 1));
     }
   }
 
@@ -382,7 +388,7 @@ export const drawRecessoSubstitutions = (config, randomFn = Math.random) => {
       };
       dayEntries.push(assignment);
       assignedToday.add(selected.name);
-      balance.set(selected.name, selected.balance + role.pesoEquilibrio);
+      balance.set(selected.name, selected.balance + clampWeight(role.pesoEquilibrio, 0.01, 100, 1));
       total += 1;
     }
     if (dayEntries.length > 0) substitutions[data] = dayEntries;
