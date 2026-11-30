@@ -60,6 +60,16 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
   const [substitutionMessage, setSubstitutionMessage] = useState("");
   const dates = getRecessoDates(config.startYear);
   const stats = getServerRecessoStats(config);
+  const substitutionsByServer = Object.values(config.substituicoesPorDia || {})
+    .flat()
+    .reduce((acc, entry) => {
+      if (!entry?.servidor) return acc;
+      const current = acc[entry.servidor] || { count: 0, weight: 0 };
+      current.count += 1;
+      current.weight += Number(entry.pesoEquilibrio) || 1;
+      acc[entry.servidor] = current;
+      return acc;
+    }, {});
   const activeServerFilter = config.aptos.includes(selectedServer) ? selectedServer : "Todos";
 
   const removeEntry = (dateIso, servidorNome) => {
@@ -358,6 +368,9 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
                 </p>
                 <p className="text-slate-400">
                   Fixos: {s.diasFixos} · Sorteio: {s.diasSorteio}
+                </p>
+                <p className="text-cyan-700 font-semibold mt-1">
+                  Substituições: {substitutionsByServer[s.nome]?.count || 0} · Peso acumulado: {(substitutionsByServer[s.nome]?.weight || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}
                 </p>
               </div>
             ))}
