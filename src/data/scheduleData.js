@@ -42,6 +42,7 @@ export const defaultServidores = [
   },
   {
     nome: "EMANUEL CORREA",
+    cargo: "Técnico Judiciário/FC1",
     ferias: [["2026-03-10", "2026-03-31"], ["2026-04-06", "2026-04-09"]],
     impedimentos: [],
   },
@@ -70,6 +71,7 @@ export const defaultServidores = [
   },
   {
     nome: "MARIA LUCIA",
+    cargo: "Técnica Judiciária/FC2",
     ferias: [["2026-03-02", "2026-03-10"], ["2026-06-29", "2026-07-08"], ["2026-10-13", "2026-10-21"], ["2026-11-09", "2026-11-19"]],
     impedimentos: [],
   },
