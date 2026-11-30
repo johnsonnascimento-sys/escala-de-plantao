@@ -401,17 +401,21 @@ const App = () => {
       setOverrides(nextOverrides);
       setServerRows(nextServers);
       setCompensationRules(nextCompensationRules);
+      setRecessos(nextRecessos);
       overridesRef.current = nextOverrides;
       serverRowsRef.current = nextServers;
       compensationRulesRef.current = nextCompensationRules;
+      recessosRef.current = nextRecessos;
       setPersistenceMessage(`Conflito de sincronizacao: ${persisted.remoteError || "a escala remota mudou antes da gravacao. Nenhum dado foi sobrescrito."}`);
     } else if (persisted.source === "remote" || persisted.syncStatus === "resynced_local") {
       setOverrides(nextOverrides);
       setServerRows(nextServers);
       setCompensationRules(nextCompensationRules);
+      setRecessos(nextRecessos);
       overridesRef.current = nextOverrides;
       serverRowsRef.current = nextServers;
       compensationRulesRef.current = nextCompensationRules;
+      recessosRef.current = nextRecessos;
       setPersistenceMessage(
         persisted.syncStatus === "resynced_local"
           ? "Banco voltou e o cache local foi reenviado para o Supabase."
@@ -421,9 +425,11 @@ const App = () => {
       setOverrides(nextOverrides);
       setServerRows(nextServers);
       setCompensationRules(nextCompensationRules);
+      setRecessos(nextRecessos);
       overridesRef.current = nextOverrides;
       serverRowsRef.current = nextServers;
       compensationRulesRef.current = nextCompensationRules;
+      recessosRef.current = nextRecessos;
       setPersistenceMessage(
         `Banco remoto voltou, mas ainda nao aceitou a re-sincronizacao do cache local. ${persisted.remoteError || "Tentaremos novamente automaticamente."}`,
       );
@@ -435,9 +441,11 @@ const App = () => {
       setOverrides(nextOverrides);
       setServerRows(nextServers);
       setCompensationRules(nextCompensationRules);
+      setRecessos(nextRecessos);
       overridesRef.current = nextOverrides;
       serverRowsRef.current = nextServers;
       compensationRulesRef.current = nextCompensationRules;
+      recessosRef.current = nextRecessos;
       setPersistenceMessage("Banco remoto configurado, mas sem dados. O cache local foi mantido.");
     } else {
       setPersistenceMessage("Persistindo somente neste navegador.");
@@ -629,8 +637,8 @@ const App = () => {
     setRuleMessage("");
   };
 
-  const persistSnapshot = async (nextOverrides, nextServers, nextCompensationRules = compensationRulesRef.current) => {
-    const result = await savePersistedAppState({ overrides: nextOverrides, servers: nextServers, compensationRules: nextCompensationRules });
+  const persistSnapshot = async (nextOverrides, nextServers, nextCompensationRules = compensationRulesRef.current, nextRecessos = recessosRef.current) => {
+    const result = await savePersistedAppState({ overrides: nextOverrides, servers: nextServers, compensationRules: nextCompensationRules, recessos: nextRecessos });
     if (result.remoteConfigured) {
       setPersistenceMessage(
         result.remoteSaved
@@ -643,6 +651,12 @@ const App = () => {
       setPersistenceMessage("Persistido somente neste navegador.");
     }
     return result;
+  };
+
+  const handleSaveRecessos = async (nextRecessos) => {
+    setRecessos(nextRecessos);
+    recessosRef.current = nextRecessos;
+    await persistSnapshot(overridesRef.current, serverRowsRef.current, compensationRulesRef.current, nextRecessos);
   };
 
   const refreshHealthcheckLogs = useCallback(async ({ silent = false } = {}) => {
