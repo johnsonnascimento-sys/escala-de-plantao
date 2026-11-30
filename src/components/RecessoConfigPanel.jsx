@@ -212,7 +212,7 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
                   <option value="" disabled>Selecione uma pessoa cadastrada</option>
                   {(servidoresGlobais || []).map((server) => (
                     <option key={server.nome} value={server.nome}>
-                      {server.nome}{server.active === false ? " (inativo)" : ""}
+                      {server.nome}{server.active === false && server.nome !== "BRUNO BRUMAN" ? " (inativo)" : ""}
                     </option>
                   ))}
                 </select>
