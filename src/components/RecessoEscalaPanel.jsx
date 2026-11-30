@@ -1,6 +1,6 @@
-import { Shuffle, Pin, Trash2, PlusCircle, ChevronDown, ChevronUp, Users, Filter } from "lucide-react";
+import { Shuffle, Pin, Trash2, PlusCircle, ChevronDown, ChevronUp, Users, Filter, CalendarDays, Table2 } from "lucide-react";
 import { useState } from "react";
-import { getServerRecessoStats, canAssignServerOnDate, drawRecessoDay, clearRecessoDraws, getRecessoDates } from "../lib/recesso";
+import { getServerRecessoStats, canAssignServerOnDate, drawRecessoDay, clearRecessoDraws, drawRecessoSubstitutions, clearRecessoSubstitutionProposals, getRecessoDates } from "../lib/recesso";
 
 const WEEKDAYS_PT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
@@ -54,8 +54,10 @@ const RecessoEntry = ({ entry, dateIso, canEdit, onRemove, onHoursChange, maxHou
   </div>
 );
 
-const RecessoEscalaPanel = ({ config, onChange, canEdit }) => {
+const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] }) => {
   const [selectedServer, setSelectedServer] = useState("Todos");
+  const [viewMode, setViewMode] = useState("calendario");
+  const [substitutionMessage, setSubstitutionMessage] = useState("");
   const dates = getRecessoDates(config.startYear);
   const stats = getServerRecessoStats(config);
   const activeServerFilter = config.aptos.includes(selectedServer) ? selectedServer : "Todos";
@@ -118,8 +120,40 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit }) => {
     onChange(clearRecessoDraws(config));
   };
 
+  const handleDrawSubstitutions = () => {
+    const result = drawRecessoSubstitutions(config);
+    onChange(result.config);
+    setSubstitutionMessage(
+      `${result.total} proposta(s) sorteada(s).${result.unfilled ? ` ${result.unfilled} cargo(s)/dia sem candidato elegível presente.` : ""}`,
+    );
+  };
+
+  const handleClearSubstitutionProposals = () => {
+    onChange(clearRecessoSubstitutionProposals(config));
+    setSubstitutionMessage("Propostas de substituição removidas.");
+  };
+
   const dec = dates.filter((d) => d.data.includes("-12-"));
   const jan = dates.filter((d) => d.data.includes("-01-"));
+  const serverByName = new Map(servidoresGlobais.map((server) => [server.nome, server]));
+
+  const tableRows = new Map();
+  for (const { data } of dates) {
+    for (const entry of config.escalaPorDia?.[data] || []) {
+      if (activeServerFilter !== "Todos" && entry.servidor !== activeServerFilter) continue;
+      const row = tableRows.get(entry.servidor) || { nome: entry.servidor, datesByMonth: new Map(), horas: 0 };
+      const monthKey = data.slice(0, 7);
+      row.datesByMonth.set(monthKey, [...(row.datesByMonth.get(monthKey) || []), Number(data.slice(8, 10))]);
+      row.horas += entry.horas ?? config.horasLimiteDia;
+      tableRows.set(entry.servidor, row);
+    }
+  }
+
+  const formatTablePeriod = (row) => [...row.datesByMonth.entries()].map(([monthKey, days]) => {
+    const [year, month] = monthKey.split("-");
+    const monthName = month === "12" ? "dez" : "jan";
+    return `${[...new Set(days)].sort((a, b) => a - b).map((day) => String(day).padStart(2, "0")).join(", ")} ${monthName}/${year.slice(-2)}`;
+  }).join("; ");
 
   const renderMonth = (monthDates, monthLabel) => (
     <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
@@ -137,6 +171,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit }) => {
           const eligibles = (config.aptos || []).filter(
             (nome) => canAssignServerOnDate(config, nome, data).ok,
           );
+          const substitutions = config.substituicoesPorDia?.[data] || [];
 
           return (
             <div key={data} className="p-4 flex flex-col md:flex-row md:items-start gap-3">
@@ -166,6 +201,16 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit }) => {
                       highlighted={entry.servidor === activeServerFilter && activeServerFilter !== "Todos"}
                     />
                   ))
+                )}
+                {substitutions.length > 0 && (
+                  <div className="space-y-1 border-l-2 border-cyan-300 pl-3 pt-1">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-cyan-700">Substituições propostas</p>
+                    {substitutions.map((item) => (
+                      <p key={item.cargoId} className="text-xs text-slate-600">
+                        <span className="font-bold">{item.cargo}:</span> {item.servidor}
+                      </p>
+                    ))}
+                  </div>
                 )}
               </div>
 
@@ -235,6 +280,20 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit }) => {
               {nome}
             </button>
           ))}
+          <div className="ml-auto flex flex-shrink-0 items-center gap-1 rounded-xl bg-slate-100 p-1">
+            <button
+              onClick={() => setViewMode("calendario")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${viewMode === "calendario" ? "bg-white text-cyan-700 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+            >
+              <CalendarDays size={14} /> Calendário
+            </button>
+            <button
+              onClick={() => setViewMode("tabela")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${viewMode === "tabela" ? "bg-white text-cyan-700 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+            >
+              <Table2 size={14} /> Tabela
+            </button>
+          </div>
         </div>
       </div>
 
@@ -259,8 +318,29 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit }) => {
         </div>
       )}
 
+      {canEdit && (
+        <div className="rounded-3xl border border-cyan-200 bg-cyan-50/70 p-4 shadow-sm">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={handleDrawSubstitutions}
+              className="inline-flex items-center gap-2 rounded-2xl bg-cyan-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-cyan-800"
+            >
+              <Shuffle size={16} /> Sortear substituições
+            </button>
+            <button
+              onClick={handleClearSubstitutionProposals}
+              className="inline-flex items-center gap-2 rounded-2xl border border-cyan-300 bg-white px-4 py-2.5 text-sm font-bold text-cyan-800 hover:bg-cyan-100"
+            >
+              <Trash2 size={15} /> Limpar propostas
+            </button>
+            <p className="text-xs text-cyan-900">Considera os servidores escalados em cada dia, as ausências e a elegibilidade de cada cargo.</p>
+          </div>
+          {substitutionMessage && <p className="mt-3 text-xs font-semibold text-cyan-900">{substitutionMessage}</p>}
+        </div>
+      )}
+
       {/* Resumo de horas por servidor */}
-      {Object.keys(stats).length > 0 && (
+      {viewMode === "calendario" && Object.keys(stats).length > 0 && (
         <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
           <div className="flex items-center gap-3 mb-3">
             <Users size={16} className="text-cyan-600" />
@@ -285,8 +365,78 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit }) => {
         </div>
       )}
 
-      {renderMonth(dec, `Dezembro ${config.startYear}`)}
-      {renderMonth(jan, `Janeiro ${config.startYear + 1}`)}
+      {viewMode === "calendario" && renderMonth(dec, `Dezembro ${config.startYear}`)}
+      {viewMode === "calendario" && renderMonth(jan, `Janeiro ${config.startYear + 1}`)}
+      {viewMode === "tabela" && (
+        <div className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+              <thead className="bg-slate-100 text-slate-700">
+                <tr>
+                  <th className="border border-slate-300 px-3 py-3 font-bold">Servidor</th>
+                  <th className="border border-slate-300 px-3 py-3 font-bold">Cargo efetivo / cargo em comissão / função comissionada</th>
+                  <th className="border border-slate-300 px-3 py-3 font-bold">Período</th>
+                  <th className="border border-slate-300 px-3 py-3 font-bold">Nº de horas extras no período</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...tableRows.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map((row) => (
+                  <tr key={row.nome} className="align-top text-slate-800">
+                    <td className="border border-slate-300 px-3 py-3 font-semibold">{row.nome}</td>
+                    <td className="border border-slate-300 px-3 py-3">{serverByName.get(row.nome)?.cargo || "Cargo não informado"}</td>
+                    <td className="border border-slate-300 px-3 py-3">{formatTablePeriod(row)}</td>
+                    <td className="border border-slate-300 px-3 py-3 font-semibold">{row.horas} horas</td>
+                  </tr>
+                ))}
+                {tableRows.size === 0 && (
+                  <tr>
+                    <td colSpan={4} className="border border-slate-300 px-3 py-8 text-center text-slate-500">
+                      Nenhum servidor escalado para o filtro selecionado.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      {viewMode === "tabela" && (
+        <div className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm">
+          <div className="border-b border-slate-200 bg-slate-50 px-4 py-3">
+            <h4 className="text-sm font-black uppercase tracking-wider text-slate-700">Propostas de substituição</h4>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[700px] border-collapse text-left text-sm">
+              <thead className="bg-slate-100 text-slate-700">
+                <tr>
+                  <th className="border border-slate-300 px-3 py-3 font-bold">Data</th>
+                  <th className="border border-slate-300 px-3 py-3 font-bold">Cargo</th>
+                  <th className="border border-slate-300 px-3 py-3 font-bold">Titular ausente</th>
+                  <th className="border border-slate-300 px-3 py-3 font-bold">Substituto proposto</th>
+                </tr>
+              </thead>
+              <tbody>
+                {dates.flatMap(({ data, label }) => (config.substituicoesPorDia?.[data] || [])
+                  .filter((entry) => activeServerFilter === "Todos" || entry.servidor === activeServerFilter)
+                  .map((entry) => (
+                    <tr key={`${data}-${entry.cargoId}`}>
+                      <td className="border border-slate-300 px-3 py-2">{label}</td>
+                      <td className="border border-slate-300 px-3 py-2">{entry.cargo}</td>
+                      <td className="border border-slate-300 px-3 py-2">{entry.titular}</td>
+                      <td className="border border-slate-300 px-3 py-2 font-semibold">{entry.servidor}</td>
+                    </tr>
+                  )))
+                }
+                {!dates.some(({ data }) => (config.substituicoesPorDia?.[data] || []).some((entry) => activeServerFilter === "Todos" || entry.servidor === activeServerFilter)) && (
+                  <tr>
+                    <td colSpan={4} className="border border-slate-300 px-3 py-8 text-center text-slate-500">Nenhuma proposta para o filtro selecionado.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
       {activeServerFilter !== "Todos" && !Object.values(config.escalaPorDia || {}).some((entries) => entries.some((entry) => entry.servidor === activeServerFilter)) && (
         <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
           {activeServerFilter} ainda não está escalado neste recesso.

@@ -129,6 +129,7 @@ const AdminServersPanel = ({
                     {!isPersistent && <span className="rounded-full bg-indigo-50 px-2 py-1 text-[10px] font-black uppercase tracking-widest text-indigo-700">Base</span>}
                   </div>
                   <p className="text-xs text-slate-500">
+                    Cargo: {servidor.cargo || "Nao informado"}<br />
                     Ferias: {servidor.ferias.length} | Impedimentos/recusas: {servidor.impedimentos.length} | Indisponibilidade de plantao: {servidor.indisponibilidadesPlantao.length}
                   </p>
                 </div>
@@ -168,6 +169,15 @@ const AdminServersPanel = ({
               onBlur={(event) => setServerForm((current) => ({ ...current, nome: event.target.value.replace(/\s+/g, " ").trim() }))}
               placeholder="Ex.: NOVO SERVIDOR"
               disabled={Boolean(serverForm.id)}
+            />
+          </label>
+          <label className="text-sm font-semibold text-slate-600">
+            Cargo efetivo / cargo em comissão / função comissionada
+            <input
+              className="mt-2 w-full rounded-2xl border border-slate-200 px-4 py-3 outline-none focus:border-indigo-500"
+              value={serverForm.cargo}
+              onChange={(event) => setServerForm((current) => ({ ...current, cargo: event.target.value }))}
+              placeholder="Ex.: Técnico Judiciário/FC2"
             />
           </label>
           <label className="flex items-center gap-3 rounded-2xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600">

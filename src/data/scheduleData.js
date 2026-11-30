@@ -23,12 +23,14 @@ export const NOMES_MESES = [
 export const defaultServidores = [
   {
     nome: "ANDRE LUIS",
+    cargo: "Técnico Judiciário/FC2",
     ferias: [["2026-01-07", "2026-02-04"], ["2026-02-05", "2026-02-13"], ["2026-02-19", "2026-02-27"]],
     impedimentos: [["2026-02-16", "2026-02-17"]],
     indisponibilidadesPlantao: [["2026-04-13", "2026-08-14"]],
   },
   {
     nome: "CLAUDIA MARIA",
+    cargo: "Técnica Judiciária/FC2",
     ferias: [["2026-01-19", "2026-01-23"]],
     impedimentos: [["2026-02-01", "2026-12-31"]],
   },
@@ -39,11 +41,13 @@ export const defaultServidores = [
   },
   {
     nome: "JEFFERSON DONIZETI",
+    cargo: "Técnico Judiciário/FC3",
     ferias: [["2026-01-12", "2026-01-12"], ["2026-07-20", "2026-07-31"]],
     impedimentos: [],
   },
   {
     nome: "JEFFERSON FARIA",
+    cargo: "Técnico Judiciário/FC3",
     ferias: [
       ["2026-01-26", "2026-02-09"],
       ["2026-02-10", "2026-02-13"],
@@ -51,9 +55,10 @@ export const defaultServidores = [
     ],
     impedimentos: [["2026-02-15", "2026-02-15"], ["2026-05-01", "2026-05-01"]],
   },
-  { nome: "JOHNSON TEIXEIRA", ferias: [["2026-01-07", "2026-01-09"]], impedimentos: [] },
+  { nome: "JOHNSON TEIXEIRA", cargo: "Técnico Judiciário/FC4", ferias: [["2026-01-07", "2026-01-09"]], impedimentos: [] },
   {
     nome: "MARCO AURELIO",
+    cargo: "Analista Judiciário/Executante de Mandado",
     ferias: [["2026-10-26", "2026-10-30"], ["2026-11-03", "2026-11-19"], ["2026-11-23", "2026-11-30"]],
     impedimentos: [],
   },
@@ -64,6 +69,7 @@ export const defaultServidores = [
   },
   {
     nome: "PAULA DAVERIO",
+    cargo: "Analista Judiciária/CJ3",
     ferias: [],
     impedimentos: [],
   },

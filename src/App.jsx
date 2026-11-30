@@ -785,6 +785,7 @@ const App = () => {
     const payload = normalizeServerRecord({
       id: existing?.id ?? serverForm.id ?? createId(),
       nome,
+      cargo: serverForm.cargo,
       ferias: draftRangesToDateRanges(feriasRows),
       impedimentos: draftRangesToDateRanges(impedimentosRows),
       indisponibilidades_plantao: draftRangesToDateRanges(indisponibilidadesPlantaoRows),

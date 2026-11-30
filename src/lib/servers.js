@@ -60,6 +60,7 @@ export const parseDateRanges = (text = "") => {
 export const normalizeServerRecord = (server) => ({
   id: server.id ?? null,
   nome: normalizeServerName(server.nome),
+  cargo: String(server.cargo ?? "").trim(),
   ferias: normalizeDateRanges(server.ferias),
   impedimentos: normalizeDateRanges(server.impedimentos),
   indisponibilidadesPlantao: normalizeDateRanges(server.indisponibilidadesPlantao ?? server.indisponibilidades_plantao),
@@ -78,7 +79,7 @@ export const mergeServerLists = (defaultServers = defaultServidores, persistedSe
   const merged = defaultServers.map((server) => {
     const normalizedDefault = normalizeServerRecord(server);
     const persisted = persistedByName.get(normalizeServerName(normalizedDefault.nome));
-    return persisted ? { ...normalizedDefault, ...persisted } : normalizedDefault;
+    return persisted ? { ...normalizedDefault, ...persisted, cargo: persisted.cargo || normalizedDefault.cargo } : normalizedDefault;
   });
 
   const extras = [...persistedByName.entries()]
@@ -92,6 +93,7 @@ export const mergeServerLists = (defaultServers = defaultServidores, persistedSe
 export const serverToFormState = (server = null) => ({
   id: server?.id ?? null,
   nome: server?.nome ?? "",
+  cargo: server?.cargo ?? "",
   active: server?.active !== false,
   feriasRows: dateRangesToDrafts(server?.ferias ?? []),
   impedimentosRows: dateRangesToDrafts(server?.impedimentos ?? []),

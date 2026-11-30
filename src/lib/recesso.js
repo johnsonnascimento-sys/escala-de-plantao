@@ -6,6 +6,12 @@ export const DEFAULT_RECESSO_LIMITS = {
   horasLimiteMes: 30,
 };
 
+export const DEFAULT_RECESSO_SUBSTITUTION_ROLES = [
+  { id: "diretoria-secretaria", nome: "Diretoria de Secretaria", titular: "PAULA DAVERIO", exigeDireito: true, pesoEquilibrio: 1 },
+  { id: "assessoria-juridica", nome: "Chefia da Assessoria Jurídica", titular: "BRUNO BRUMAN", exigeDireito: true, pesoEquilibrio: 1 },
+  { id: "setor-administrativo", nome: "Chefia do Setor Administrativo", titular: "JOHNSON TEIXEIRA", exigeDireito: false, pesoEquilibrio: 1 },
+];
+
 export const formatRecessoId = (startYear) => `${startYear}/${startYear + 1}`;
 
 export const parseRecessoStartYear = (recessoId) => {
@@ -76,6 +82,12 @@ export const createDefaultRecessoConfig = (startYear, servidores = []) => {
     indisponiveisPorServidor: {},
     // { [dataISO]: Array<{ servidor: string, tipo: "fixa" | "sorteio" }> }
     escalaPorDia: {},
+    cargosSubstituicao: DEFAULT_RECESSO_SUBSTITUTION_ROLES.map((role) => ({
+      ...role,
+      elegiveis: role.id === "setor-administrativo" ? [...aptos] : [],
+      ausencias: [],
+    })),
+    substituicoesPorDia: {},
   };
 };
 
@@ -109,6 +121,41 @@ export const normalizeRecessoConfig = (raw, fallbackStartYear = 2026) => {
     }
   }
 
+  const rawRoles = Array.isArray(raw?.cargosSubstituicao) ? raw.cargosSubstituicao : null;
+  const cargosSubstituicao = DEFAULT_RECESSO_SUBSTITUTION_ROLES.map((defaultRole) => {
+    const saved = rawRoles?.find((role) => role?.id === defaultRole.id);
+    return {
+      ...defaultRole,
+      ...(saved || {}),
+      nome: String(saved?.nome || defaultRole.nome),
+      titular: String(saved?.titular ?? defaultRole.titular),
+      exigeDireito: defaultRole.exigeDireito,
+      pesoEquilibrio: clampInt(saved?.pesoEquilibrio, 1, 100, defaultRole.pesoEquilibrio),
+      elegiveis: Array.isArray(saved?.elegiveis)
+        ? [...new Set(saved.elegiveis.filter(Boolean).map(String))]
+        : (defaultRole.id === "setor-administrativo" ? [...aptos] : []),
+      ausencias: Array.isArray(saved?.ausencias) ? [...new Set(saved.ausencias.filter(Boolean).map(String))].sort() : [],
+    };
+  });
+
+  const substituicoesPorDia = {};
+  if (raw?.substituicoesPorDia && typeof raw.substituicoesPorDia === "object") {
+    for (const [dateIso, entries] of Object.entries(raw.substituicoesPorDia)) {
+      if (dateIso && Array.isArray(entries)) {
+        substituicoesPorDia[dateIso] = entries
+          .filter((entry) => entry && entry.cargoId && entry.servidor)
+          .map((entry) => ({
+            cargoId: String(entry.cargoId),
+            cargo: String(entry.cargo || ""),
+            titular: String(entry.titular || ""),
+            servidor: String(entry.servidor),
+            tipo: entry.tipo === "manual" ? "manual" : "proposta",
+            pesoEquilibrio: clampInt(entry.pesoEquilibrio, 1, 100, 1),
+          }));
+      }
+    }
+  }
+
   return {
     id,
     startYear: parsedYear,
@@ -118,6 +165,8 @@ export const normalizeRecessoConfig = (raw, fallbackStartYear = 2026) => {
     aptos,
     indisponiveisPorServidor,
     escalaPorDia,
+    cargosSubstituicao,
+    substituicoesPorDia,
   };
 };
 
@@ -281,4 +330,78 @@ export const clearRecessoDraws = (config) => {
     ...config,
     escalaPorDia: nextEscala,
   };
+};
+
+export const drawRecessoSubstitutions = (config, randomFn = Math.random) => {
+  const roles = config.cargosSubstituicao || [];
+  const substitutions = Object.fromEntries(
+    Object.entries(config.substituicoesPorDia || {}).map(([date, entries]) => [date, (entries || []).filter((entry) => entry.tipo === "manual")]),
+  );
+  const balance = new Map();
+  let total = 0;
+  let unfilled = 0;
+  const days = getRecessoDates(config.startYear);
+
+  for (const entries of Object.values(config.substituicoesPorDia || {})) {
+    for (const entry of entries || []) {
+      if (entry.tipo !== "manual") continue;
+      balance.set(entry.servidor, (balance.get(entry.servidor) || 0) + (entry.pesoEquilibrio || 1));
+    }
+  }
+
+  for (const { data } of days) {
+    const dayEntries = [...(substitutions[data] || [])];
+    const assignedToday = new Set(dayEntries.map((entry) => entry.servidor));
+    const absentRoles = roles
+      .filter((role) => (role.ausencias || []).includes(data))
+      .sort((a, b) => a.id.localeCompare(b.id));
+
+    for (const role of absentRoles) {
+      if (dayEntries.some((entry) => entry.cargoId === role.id)) continue;
+      const staffOnDuty = config.escalaPorDia?.[data] || [];
+      const candidates = staffOnDuty
+        .map((entry) => entry.servidor)
+        .filter((name) => name !== role.titular && (role.elegiveis || []).includes(name) && !assignedToday.has(name))
+        .map((name) => ({
+          name,
+          balance: balance.get(name) || 0,
+          tieBreaker: randomFn(),
+        }))
+        .sort((a, b) => a.balance - b.balance || a.tieBreaker - b.tieBreaker);
+      const selected = candidates[0];
+      if (!selected) {
+        unfilled += 1;
+        continue;
+      }
+
+      const assignment = {
+        cargoId: role.id,
+        cargo: role.nome,
+        titular: role.titular,
+        servidor: selected.name,
+        tipo: "proposta",
+        pesoEquilibrio: role.pesoEquilibrio,
+      };
+      dayEntries.push(assignment);
+      assignedToday.add(selected.name);
+      balance.set(selected.name, selected.balance + role.pesoEquilibrio);
+      total += 1;
+    }
+    if (dayEntries.length > 0) substitutions[data] = dayEntries;
+  }
+
+  return {
+    config: { ...config, substituicoesPorDia: substitutions },
+    total,
+    unfilled,
+  };
+};
+
+export const clearRecessoSubstitutionProposals = (config) => {
+  const substituicoesPorDia = {};
+  for (const [date, entries] of Object.entries(config.substituicoesPorDia || {})) {
+    const manual = (entries || []).filter((entry) => entry.tipo === "manual");
+    if (manual.length) substituicoesPorDia[date] = manual;
+  }
+  return { ...config, substituicoesPorDia };
 };

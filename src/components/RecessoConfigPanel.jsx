@@ -1,4 +1,4 @@
-import { Settings2, Users, Clock, CalendarOff } from "lucide-react";
+import { Settings2, Users, Clock, CalendarOff, BriefcaseBusiness, Scale } from "lucide-react";
 
 const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) => {
   const handleInt = (field, value, min, max) => {
@@ -25,6 +25,13 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
         [servidorNome]: nextDates,
       },
     });
+  };
+
+  const updateSubstitutionRole = (roleId, updater) => {
+    const cargosSubstituicao = (config.cargosSubstituicao || []).map((role) =>
+      role.id === roleId ? updater(role) : role,
+    );
+    onChange({ ...config, cargosSubstituicao });
   };
 
   const recessoDates = (() => {
@@ -172,6 +179,103 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
           </div>
         </div>
       )}
+
+      {/* Substituições de cargos */}
+      <div className="space-y-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex items-center gap-3">
+          <BriefcaseBusiness size={18} className="text-cyan-600" />
+          <div>
+            <h3 className="text-lg font-black text-slate-800">Substituições de cargos</h3>
+            <p className="mt-1 text-xs text-slate-500">O sistema gera uma proposta depois da escala diária. A designação formal é feita em seguida.</p>
+          </div>
+        </div>
+
+        {(config.cargosSubstituicao || []).map((role) => (
+          <section key={role.id} className="space-y-4 rounded-2xl border border-slate-200 p-4">
+            <div className="grid gap-3 md:grid-cols-[1fr_1fr_180px]">
+              <label className="text-xs font-bold text-slate-600">
+                Cargo
+                <input value={role.nome} readOnly className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700" />
+              </label>
+              <label className="text-xs font-bold text-slate-600">
+                Titular
+                <input
+                  value={role.titular}
+                  disabled={!canEdit}
+                  onChange={(event) => updateSubstitutionRole(role.id, (current) => ({ ...current, titular: event.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 disabled:bg-slate-50"
+                />
+              </label>
+              <label className="text-xs font-bold text-slate-600">
+                Peso de equilíbrio
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={role.pesoEquilibrio}
+                  disabled={!canEdit}
+                  onChange={(event) => updateSubstitutionRole(role.id, (current) => ({ ...current, pesoEquilibrio: Math.min(100, Math.max(1, Number.parseInt(event.target.value, 10) || 1)) }))}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 disabled:bg-slate-50"
+                />
+              </label>
+            </div>
+
+            <div className="flex items-center gap-2 rounded-xl bg-cyan-50 px-3 py-2 text-xs text-cyan-900">
+              <Scale size={14} />
+              {role.exigeDireito ? "Exige bacharelado em Direito; marque apenas servidores que atendam ao requisito." : "Elegibilidade configurável conforme os requisitos do cargo."}
+            </div>
+
+            <div>
+              <p className="mb-2 text-xs font-black uppercase tracking-wider text-slate-500">Datas em que o titular estará ausente</p>
+              <div className="flex flex-wrap gap-1.5">
+                {recessoDates.map(({ iso, label }) => {
+                  const marked = (role.ausencias || []).includes(iso);
+                  return (
+                    <button
+                      key={iso}
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() => updateSubstitutionRole(role.id, (current) => ({
+                        ...current,
+                        ausencias: marked ? current.ausencias.filter((date) => date !== iso) : [...current.ausencias, iso].sort(),
+                      }))}
+                      className={`rounded-lg border px-2 py-1 text-xs font-bold ${marked ? "border-amber-400 bg-amber-100 text-amber-800" : "border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100"} disabled:opacity-50`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-2 text-xs font-black uppercase tracking-wider text-slate-500">Servidores elegíveis</p>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {servidoresList.filter((server) => config.aptos.includes(server.nome)).map((server) => {
+                  const checked = (role.elegiveis || []).includes(server.nome);
+                  return (
+                    <label key={server.nome} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${checked ? "border-cyan-300 bg-cyan-50" : "border-slate-200"} ${!canEdit ? "opacity-60" : "cursor-pointer"}`}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={!canEdit}
+                        onChange={() => updateSubstitutionRole(role.id, (current) => ({
+                          ...current,
+                          elegiveis: checked ? current.elegiveis.filter((name) => name !== server.nome) : [...current.elegiveis, server.nome],
+                        }))}
+                        className="accent-cyan-600"
+                      />
+                      <span className="font-semibold text-slate-700">{server.nome}</span>
+                    </label>
+                  );
+                })}
+              </div>
+              {role.elegiveis.length === 0 && <p className="mt-2 text-xs font-semibold text-amber-700">Selecione quem pode substituir este cargo antes de sortear.</p>}
+            </div>
+          </section>
+        ))}
+        <p className="text-xs text-slate-500">O peso é relativo: com todos os cargos em 1, o sorteio equilibra a quantidade de substituições. Aumente o peso de um cargo se a retribuição estimada por dia for maior.</p>
+      </div>
     </div>
   );
 };

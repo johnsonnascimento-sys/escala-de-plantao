@@ -219,6 +219,7 @@ const TabRecesso = ({ recessos, onSave, servidoresGlobais, canEdit }) => {
               config={activeConfig}
               onChange={handleChangeConfig}
               canEdit={canEdit}
+              servidoresGlobais={servidoresGlobais}
             />
           )}
         </>
