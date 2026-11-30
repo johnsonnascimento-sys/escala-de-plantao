@@ -1,4 +1,4 @@
-import { Shuffle, Pin, Trash2, PlusCircle, ChevronDown, ChevronUp, Users, Filter, CalendarDays, Table2 } from "lucide-react";
+import { Shuffle, Pin, Trash2, PlusCircle, ChevronDown, ChevronUp, Users, Filter, CalendarDays, Table2, Grid2X2 } from "lucide-react";
 import { useState } from "react";
 import { getServerRecessoStats, canAssignServerOnDate, drawRecessoDay, clearRecessoDraws, drawRecessoSubstitutions, clearRecessoSubstitutionProposals, getRecessoDates } from "../lib/recesso";
 
@@ -60,6 +60,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
   const [substitutionMessage, setSubstitutionMessage] = useState("");
   const dates = getRecessoDates(config.startYear);
   const stats = getServerRecessoStats(config);
+  const substitutionRoles = config.cargosSubstituicao || [];
   const substitutionsByServer = Object.values(config.substituicoesPorDia || {})
     .flat()
     .reduce((acc, entry) => {
@@ -303,6 +304,12 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
             >
               <Table2 size={14} /> Tabela
             </button>
+            <button
+              onClick={() => setViewMode("matriz")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${viewMode === "matriz" ? "bg-white text-cyan-700 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+            >
+              <Grid2X2 size={14} /> Matriz
+            </button>
           </div>
         </div>
       </div>
@@ -411,6 +418,47 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+      {viewMode === "matriz" && (
+        <div className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm">
+          <div className="border-b border-slate-200 bg-slate-50 px-4 py-3">
+            <h4 className="text-sm font-black uppercase tracking-wider text-slate-700">Substituições por dia e cargo</h4>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+              <thead className="bg-slate-100 text-slate-700">
+                <tr>
+                  <th className="sticky left-0 z-10 border border-slate-300 bg-slate-100 px-3 py-3 font-bold">Data</th>
+                  {substitutionRoles.map((role) => (
+                    <th key={role.id} className="border border-slate-300 px-3 py-3 font-bold">
+                      {role.nome}<span className="block text-[11px] font-normal text-slate-500">Titular: {role.titular}</span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {dates.map(({ data, label }) => {
+                  const entries = config.substituicoesPorDia?.[data] || [];
+                  return (
+                    <tr key={data} className="odd:bg-white even:bg-slate-50">
+                      <th className="sticky left-0 border border-slate-300 bg-inherit px-3 py-2 font-semibold whitespace-nowrap">{label}</th>
+                      {substitutionRoles.map((role) => {
+                        const replacement = entries.find((entry) => entry.cargoId === role.id);
+                        const visible = replacement && (activeServerFilter === "Todos" || replacement.servidor === activeServerFilter);
+                        return (
+                          <td key={role.id} className="border border-slate-300 px-3 py-2 text-center">
+                            {visible ? <span className="font-semibold text-slate-800">{replacement.servidor}</span> : <span className="text-slate-300">—</span>}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {activeServerFilter !== "Todos" && <p className="border-t border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-500">Exibindo apenas as células em que {activeServerFilter} é o substituto proposto.</p>}
         </div>
       )}
       {viewMode === "tabela" && (
