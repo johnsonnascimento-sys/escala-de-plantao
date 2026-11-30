@@ -357,12 +357,21 @@ export const drawRecessoSubstitutions = (config, randomFn = Math.random) => {
     const dayEntries = [...(substitutions[data] || [])];
     const assignedToday = new Set(dayEntries.map((entry) => entry.servidor));
     const staffOnDuty = new Set((config.escalaPorDia?.[data] || []).map((entry) => entry.servidor));
-    const absentRoles = roles
-      .filter((role) => !staffOnDuty.has(role.titular))
-      .sort((a, b) => a.id.localeCompare(b.id));
+    const orderedRoles = [...roles].sort((a, b) =>
+      clampWeight(b.pesoEquilibrio, 0.01, 100, 1) - clampWeight(a.pesoEquilibrio, 0.01, 100, 1)
+      || a.id.localeCompare(b.id),
+    );
 
-    for (const role of absentRoles) {
+    for (const role of orderedRoles) {
       if (dayEntries.some((entry) => entry.cargoId === role.id)) continue;
+      const roleWeight = clampWeight(role.pesoEquilibrio, 0.01, 100, 1);
+      const titularOccupiedByHigherRole = dayEntries.some((entry) => {
+        if (entry.servidor !== role.titular) return false;
+        const assignedRole = roles.find((candidateRole) => candidateRole.id === entry.cargoId);
+        return assignedRole && clampWeight(assignedRole.pesoEquilibrio, 0.01, 100, 1) > roleWeight;
+      });
+      if (staffOnDuty.has(role.titular) && !titularOccupiedByHigherRole) continue;
+
       const candidates = (config.escalaPorDia?.[data] || [])
         .map((entry) => entry.servidor)
         .filter((name) => name !== role.titular && (role.elegiveis || []).includes(name) && !assignedToday.has(name))
