@@ -1,4 +1,5 @@
-import { Shuffle, Pin, Trash2, PlusCircle, ChevronDown, ChevronUp, Users } from "lucide-react";
+import { Shuffle, Pin, Trash2, PlusCircle, ChevronDown, ChevronUp, Users, Filter } from "lucide-react";
+import { useState } from "react";
 import { getServerRecessoStats, canAssignServerOnDate, drawRecessoDay, clearRecessoDraws, getRecessoDates } from "../lib/recesso";
 
 const WEEKDAYS_PT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -19,8 +20,8 @@ const StatusBadge = ({ tipo }) =>
     </span>
   );
 
-const RecessoEntry = ({ entry, dateIso, canEdit, onRemove, onHoursChange, maxHours }) => (
-  <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-100 px-3 py-1.5">
+const RecessoEntry = ({ entry, dateIso, canEdit, onRemove, onHoursChange, maxHours, highlighted }) => (
+  <div className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 ${highlighted ? "bg-cyan-50 border-cyan-300 ring-1 ring-cyan-200" : "bg-slate-50 border-slate-100"}`}>
     <div className="flex items-center gap-2">
       <StatusBadge tipo={entry.tipo} />
       <span className="text-sm font-bold text-slate-700">{entry.servidor}</span>
@@ -54,8 +55,10 @@ const RecessoEntry = ({ entry, dateIso, canEdit, onRemove, onHoursChange, maxHou
 );
 
 const RecessoEscalaPanel = ({ config, onChange, canEdit }) => {
+  const [selectedServer, setSelectedServer] = useState("Todos");
   const dates = getRecessoDates(config.startYear);
   const stats = getServerRecessoStats(config);
+  const activeServerFilter = config.aptos.includes(selectedServer) ? selectedServer : "Todos";
 
   const removeEntry = (dateIso, servidorNome) => {
     const next = {
@@ -124,7 +127,9 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit }) => {
         <h4 className="text-xs font-black uppercase tracking-widest text-slate-500">{monthLabel}</h4>
       </div>
       <div className="divide-y divide-slate-100">
-        {monthDates.map(({ data, shortLabel, weekday }) => {
+        {monthDates
+          .filter(({ data }) => activeServerFilter === "Todos" || (config.escalaPorDia?.[data] || []).some((entry) => entry.servidor === activeServerFilter))
+          .map(({ data, shortLabel, weekday }) => {
           const entries = config.escalaPorDia?.[data] || [];
           const filled = entries.length;
           const capacity = config.servidoresPorDia;
@@ -158,6 +163,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit }) => {
                       onRemove={removeEntry}
                       onHoursChange={updateEntryHours}
                       maxHours={config.horasLimiteDia}
+                      highlighted={entry.servidor === activeServerFilter && activeServerFilter !== "Todos"}
                     />
                   ))
                 )}
@@ -204,13 +210,34 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit }) => {
               )}
             </div>
           );
-        })}
+          })}
       </div>
     </div>
   );
 
   return (
     <div className="space-y-6">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <Filter size={16} className="flex-shrink-0 text-slate-400" />
+          <button
+            onClick={() => setSelectedServer("Todos")}
+            className={`px-4 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${activeServerFilter === "Todos" ? "bg-cyan-600 text-white shadow-md" : "bg-slate-50 text-slate-500 hover:bg-slate-100"}`}
+          >
+            TODOS
+          </button>
+          {config.aptos.map((nome) => (
+            <button
+              key={nome}
+              onClick={() => setSelectedServer(nome)}
+              className={`px-4 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${activeServerFilter === nome ? "bg-cyan-600 text-white shadow-md" : "bg-slate-50 text-slate-500 hover:bg-slate-100"}`}
+            >
+              {nome}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Ações globais */}
       {canEdit && (
         <div className="bg-white rounded-3xl border border-slate-200 p-4 shadow-sm flex flex-wrap gap-3 items-center">
@@ -240,7 +267,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit }) => {
             <h4 className="text-sm font-black text-slate-700 uppercase tracking-wider">Resumo por servidor</h4>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
-            {Object.values(stats).map((s) => (
+            {Object.values(stats).filter((s) => activeServerFilter === "Todos" || s.nome === activeServerFilter).map((s) => (
               <div key={s.nome} className="rounded-2xl bg-slate-50 border border-slate-100 px-3 py-2 text-xs">
                 <p className="font-black text-slate-700 truncate">{s.nome}</p>
                 <p className="text-slate-500 mt-0.5">
@@ -260,6 +287,11 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit }) => {
 
       {renderMonth(dec, `Dezembro ${config.startYear}`)}
       {renderMonth(jan, `Janeiro ${config.startYear + 1}`)}
+      {activeServerFilter !== "Todos" && !Object.values(config.escalaPorDia || {}).some((entries) => entries.some((entry) => entry.servidor === activeServerFilter)) && (
+        <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+          {activeServerFilter} ainda não está escalado neste recesso.
+        </div>
+      )}
     </div>
   );
 };
