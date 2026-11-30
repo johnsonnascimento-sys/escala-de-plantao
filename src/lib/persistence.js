@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+﻿import { createClient } from "@supabase/supabase-js";
 
 export const STORAGE_KEYS = {
   overrides: "escala.overrides.v1",
@@ -297,6 +297,7 @@ export const loadPersistedAppState = async () => {
       overrides: localState.overrides,
       servers: localState.servers,
       compensationRules: localState.compensationRules,
+    recessos: localState.recessos || {},
     };
   }
 
@@ -313,6 +314,7 @@ export const loadPersistedAppState = async () => {
         overrides: localState.overrides,
         servers: localState.servers,
         compensationRules: localState.compensationRules,
+      recessos: localState.recessos || {},
       };
     }
 
@@ -329,6 +331,7 @@ export const loadPersistedAppState = async () => {
             overrides: localState.overrides,
             servers: localState.servers,
             compensationRules: localState.compensationRules,
+          recessos: localState.recessos || {},
           };
         }
 
@@ -341,6 +344,7 @@ export const loadPersistedAppState = async () => {
           overrides: localState.overrides,
           servers: localState.servers,
           compensationRules: localState.compensationRules,
+        recessos: localState.recessos || {},
         };
       }
 
@@ -352,6 +356,7 @@ export const loadPersistedAppState = async () => {
         overrides: localState.overrides,
         servers: localState.servers,
         compensationRules: localState.compensationRules,
+      recessos: localState.recessos || {},
       };
     }
 
@@ -377,6 +382,7 @@ export const loadPersistedAppState = async () => {
           overrides: nextState.overrides,
           servers: nextState.servers,
           compensationRules: nextState.compensationRules,
+        recessos: nextState.recessos || {},
         };
       }
 
@@ -392,6 +398,7 @@ export const loadPersistedAppState = async () => {
           overrides: localState.overrides,
           servers: localState.servers,
           compensationRules: localState.compensationRules,
+        recessos: localState.recessos || {},
         };
       }
 
@@ -405,6 +412,7 @@ export const loadPersistedAppState = async () => {
         overrides: localState.overrides,
         servers: localState.servers,
         compensationRules: localState.compensationRules,
+      recessos: localState.recessos || {},
       };
     }
 
@@ -427,6 +435,7 @@ export const loadPersistedAppState = async () => {
       overrides: nextState.overrides,
       servers: nextState.servers,
       compensationRules: nextState.compensationRules,
+    recessos: nextState.recessos || {},
     };
   } catch (error) {
     return {
@@ -438,6 +447,7 @@ export const loadPersistedAppState = async () => {
       overrides: localState.overrides,
       servers: localState.servers,
       compensationRules: localState.compensationRules,
+    recessos: localState.recessos || {},
     };
   }
 };
