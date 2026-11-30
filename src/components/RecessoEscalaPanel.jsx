@@ -274,16 +274,16 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
   return (
     <div className="space-y-6">
       <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-          <Filter size={16} className="flex-shrink-0 text-slate-400" />
-          <button
-            onClick={() => setSelectedServer("Todos")}
-            className={`px-4 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${activeServerFilter === "Todos" ? "bg-cyan-600 text-white shadow-md" : "bg-slate-50 text-slate-500 hover:bg-slate-100"}`}
-          >
-            TODOS
-          </button>
-          {config.aptos.map((nome) => (
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Filter size={16} className="flex-shrink-0 text-slate-400" />
+            <button
+              onClick={() => setSelectedServer("Todos")}
+              className={`px-4 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${activeServerFilter === "Todos" ? "bg-cyan-600 text-white shadow-md" : "bg-slate-50 text-slate-500 hover:bg-slate-100"}`}
+            >
+              TODOS
+            </button>
+            {config.aptos.map((nome) => (
             <button
               key={nome}
               onClick={() => setSelectedServer(nome)}
@@ -293,7 +293,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
             </button>
           ))}
           </div>
-          <div className="flex flex-shrink-0 self-start items-center gap-1 rounded-xl bg-slate-100 p-1 lg:ml-auto lg:self-auto">
+          <div className="flex self-end flex-shrink-0 items-center gap-1 rounded-xl bg-slate-100 p-1">
             <button
               onClick={() => setViewMode("calendario")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${viewMode === "calendario" ? "bg-white text-cyan-700 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
