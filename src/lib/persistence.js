@@ -4,6 +4,7 @@ export const STORAGE_KEYS = {
   overrides: "escala.overrides.v1",
   servers: "escala.servers.v1",
   compensationRules: "escala.compensation-rules.v1",
+  recessos: "escala.recessos.v1",
   meta: "escala.state.meta.v1",
 };
 
@@ -19,6 +20,7 @@ const normalizePersistedPayload = (payload) => ({
   overrides: Array.isArray(payload?.overrides) ? payload.overrides : [],
   servers: Array.isArray(payload?.servers) ? payload.servers : [],
   compensationRules: Array.isArray(payload?.compensationRules) ? payload.compensationRules : null,
+  recessos: payload?.recessos && typeof payload.recessos === "object" && !Array.isArray(payload.recessos) ? payload.recessos : {},
 });
 
 const normalizeLocalMeta = (meta) => ({
@@ -64,7 +66,12 @@ const isSameTimestamp = (left, right) => {
 };
 
 const hasPersistedState = (state) =>
-  Boolean(state?.overrides?.length || state?.servers?.length || Array.isArray(state?.compensationRules));
+  Boolean(
+    state?.overrides?.length ||
+      state?.servers?.length ||
+      Array.isArray(state?.compensationRules) ||
+      (state?.recessos && Object.keys(state.recessos).length > 0),
+  );
 
 const isGitHubPagesHost = () => {
   try {
@@ -178,6 +185,7 @@ export const readLocalAppState = () => ({
   overrides: readStoredJson(STORAGE_KEYS.overrides, []),
   servers: readStoredJson(STORAGE_KEYS.servers, []),
   compensationRules: readStoredJson(STORAGE_KEYS.compensationRules, null),
+  recessos: readStoredJson(STORAGE_KEYS.recessos, {}),
 });
 
 export const readLocalAppMeta = () => normalizeLocalMeta(readStoredValue(STORAGE_KEYS.meta, {}));
@@ -186,14 +194,15 @@ export const writeLocalAppMeta = (meta) => {
   writeStoredJson(STORAGE_KEYS.meta, normalizeLocalMeta(meta));
 };
 
-export const writeLocalAppState = ({ overrides = [], servers = [], compensationRules = [] }) => {
+export const writeLocalAppState = ({ overrides = [], servers = [], compensationRules = [], recessos = {} }) => {
   writeStoredJson(STORAGE_KEYS.overrides, overrides);
   writeStoredJson(STORAGE_KEYS.servers, servers);
   writeStoredJson(STORAGE_KEYS.compensationRules, compensationRules);
+  writeStoredJson(STORAGE_KEYS.recessos, recessos);
 };
 
-const writePersistedSnapshotLocally = ({ overrides = [], servers = [], compensationRules = [] }, meta = {}) => {
-  writeLocalAppState({ overrides, servers, compensationRules });
+const writePersistedSnapshotLocally = ({ overrides = [], servers = [], compensationRules = [], recessos = {} }, meta = {}) => {
+  writeLocalAppState({ overrides, servers, compensationRules, recessos });
   writeLocalAppMeta(meta);
 };
 
@@ -203,6 +212,7 @@ const syncLocalStateToRemote = async (client, state, localMeta, { expectedRemote
     overrides: state.overrides,
     servers: state.servers,
     compensationRules: state.compensationRules,
+    recessos: state.recessos || {},
   };
 
   const record = {
@@ -432,14 +442,14 @@ export const loadPersistedAppState = async () => {
   }
 };
 
-export const savePersistedAppState = async ({ overrides = [], servers = [], compensationRules = [] }) => {
+export const savePersistedAppState = async ({ overrides = [], servers = [], compensationRules = [], recessos = {} }) => {
   let localMeta = {
     ...readLocalAppMeta(),
     lastLocalSaveAt: new Date().toISOString(),
     pendingRemoteSync: true,
     lastSyncErrorAt: null,
   };
-  writePersistedSnapshotLocally({ overrides, servers, compensationRules }, localMeta);
+  writePersistedSnapshotLocally({ overrides, servers, compensationRules, recessos }, localMeta);
 
   const client = getSupabaseClient();
   if (!client) {
@@ -471,7 +481,7 @@ export const savePersistedAppState = async ({ overrides = [], servers = [], comp
     localMeta = { ...localMeta, lastRemoteSeenAt: expectedRemoteUpdatedAt };
   }
 
-  const syncResult = await syncLocalStateToRemote(client, { overrides, servers, compensationRules }, localMeta, {
+  const syncResult = await syncLocalStateToRemote(client, { overrides, servers, compensationRules, recessos }, localMeta, {
     expectedRemoteUpdatedAt,
     allowInsert,
   });
