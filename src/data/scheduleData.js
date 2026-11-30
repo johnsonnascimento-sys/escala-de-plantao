@@ -31,7 +31,6 @@ export const defaultServidores = [
   {
     nome: "BRUNO BRUMAN",
     cargo: "Chefe da Assessoria Jurídica",
-    active: false,
     ferias: [],
     impedimentos: [],
   },

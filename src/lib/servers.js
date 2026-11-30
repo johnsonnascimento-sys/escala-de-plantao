@@ -79,7 +79,10 @@ export const mergeServerLists = (defaultServers = defaultServidores, persistedSe
   const merged = defaultServers.map((server) => {
     const normalizedDefault = normalizeServerRecord(server);
     const persisted = persistedByName.get(normalizeServerName(normalizedDefault.nome));
-    return persisted ? { ...normalizedDefault, ...persisted, cargo: persisted.cargo || normalizedDefault.cargo } : normalizedDefault;
+    const isRegisteredActiveDefault = normalizedDefault.nome === "BRUNO BRUMAN";
+    const mergedServer = persisted ? { ...normalizedDefault, ...persisted, cargo: persisted.cargo || normalizedDefault.cargo } : normalizedDefault;
+    if (isRegisteredActiveDefault) mergedServer.active = true;
+    return mergedServer;
   });
 
   const extras = [...persistedByName.entries()]
