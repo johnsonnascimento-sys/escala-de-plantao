@@ -1,0 +1,225 @@
+import { Shuffle, Pin, Trash2, PlusCircle, ChevronDown, ChevronUp, Users } from "lucide-react";
+import { getServerRecessoStats, canAssignServerOnDate, drawRecessoDay, clearRecessoDraws, getRecessoDates } from "../lib/recesso";
+
+const WEEKDAYS_PT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+const getWeekday = (iso) => {
+  const d = new Date(`${iso}T12:00:00`);
+  return WEEKDAYS_PT[d.getDay()];
+};
+
+const StatusBadge = ({ tipo }) =>
+  tipo === "fixa" ? (
+    <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200">
+      <Pin size={10} /> Fixa
+    </span>
+  ) : (
+    <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 border border-amber-200">
+      <Shuffle size={10} /> Sorteio
+    </span>
+  );
+
+const RecessoEscalaPanel = ({ config, onChange, canEdit }) => {
+  const dates = getRecessoDates(config.startYear);
+  const stats = getServerRecessoStats(config);
+
+  const removeEntry = (dateIso, servidorNome) => {
+    const next = {
+      ...config,
+      escalaPorDia: {
+        ...(config.escalaPorDia || {}),
+        [dateIso]: (config.escalaPorDia?.[dateIso] || []).filter((e) => e.servidor !== servidorNome),
+      },
+    };
+    onChange(next);
+  };
+
+  const addFixed = (dateIso, servidorNome) => {
+    if (!servidorNome) return;
+    const current = config.escalaPorDia?.[dateIso] || [];
+    if (current.some((e) => e.servidor === servidorNome)) return;
+    if (current.length >= config.servidoresPorDia) return;
+    onChange({
+      ...config,
+      escalaPorDia: {
+        ...(config.escalaPorDia || {}),
+        [dateIso]: [...current, { servidor: servidorNome, tipo: "fixa" }],
+      },
+    });
+  };
+
+  const handleDayDraw = (dateIso) => {
+    const result = drawRecessoDay(config, dateIso);
+    onChange(result.config);
+  };
+
+  const handleDrawAll = () => {
+    let current = config;
+    for (const { data } of dates) {
+      current = drawRecessoDay(current, data).config;
+    }
+    onChange(current);
+  };
+
+  const handleClearDraws = () => {
+    onChange(clearRecessoDraws(config));
+  };
+
+  const dec = dates.filter((d) => d.data.includes("-12-"));
+  const jan = dates.filter((d) => d.data.includes("-01-"));
+
+  const renderMonth = (monthDates, monthLabel) => (
+    <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="px-5 py-3 bg-slate-50 border-b border-slate-200">
+        <h4 className="text-xs font-black uppercase tracking-widest text-slate-500">{monthLabel}</h4>
+      </div>
+      <div className="divide-y divide-slate-100">
+        {monthDates.map(({ data, shortLabel, weekday }) => {
+          const entries = config.escalaPorDia?.[data] || [];
+          const filled = entries.length;
+          const capacity = config.servidoresPorDia;
+          const isFull = filled >= capacity;
+          const eligibles = (config.aptos || []).filter(
+            (nome) => canAssignServerOnDate(config, nome, data).ok,
+          );
+
+          return (
+            <div key={data} className="p-4 flex flex-col md:flex-row md:items-start gap-3">
+              {/* Dia */}
+              <div className="flex-shrink-0 w-20">
+                <p className="text-sm font-black text-slate-800">{shortLabel}</p>
+                <p className="text-xs text-slate-400">{weekday ?? getWeekday(data)}</p>
+                <p className={`text-[10px] font-bold mt-1 ${isFull ? "text-emerald-600" : "text-amber-600"}`}>
+                  {filled}/{capacity}
+                </p>
+              </div>
+
+              {/* Entradas */}
+              <div className="flex-1 space-y-1.5">
+                {entries.length === 0 ? (
+                  <p className="text-xs text-slate-400 italic">Nenhum servidor escalado.</p>
+                ) : (
+                  entries.map((entry) => (
+                    <div
+                      key={entry.servidor}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-100 px-3 py-1.5"
+                    >
+                      <div className="flex items-center gap-2">
+                        <StatusBadge tipo={entry.tipo} />
+                        <span className="text-sm font-bold text-slate-700">{entry.servidor}</span>
+                      </div>
+                      {canEdit && (
+                        <button
+                          onClick={() => removeEntry(data, entry.servidor)}
+                          className="text-rose-400 hover:text-rose-600 p-1 rounded-lg hover:bg-rose-50 transition-colors"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Ações */}
+              {canEdit && !isFull && (
+                <div className="flex-shrink-0 flex gap-2 flex-wrap">
+                  {/* Adicionar fixo */}
+                  <select
+                    defaultValue=""
+                    onChange={(e) => {
+                      addFixed(data, e.target.value);
+                      e.target.value = "";
+                    }}
+                    className="text-xs border border-slate-200 rounded-xl px-2 py-1.5 text-slate-600 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300 max-w-[160px]"
+                  >
+                    <option value="" disabled>
+                      + Escala fixa
+                    </option>
+                    {(config.aptos || [])
+                      .filter(
+                        (nome) =>
+                          !entries.some((e) => e.servidor === nome) &&
+                          canAssignServerOnDate(config, nome, data).ok,
+                      )
+                      .map((nome) => (
+                        <option key={nome} value={nome}>
+                          {nome}
+                        </option>
+                      ))}
+                  </select>
+
+                  {/* Sortear dia */}
+                  {eligibles.length > 0 && (
+                    <button
+                      onClick={() => handleDayDraw(data)}
+                      className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-xl bg-amber-100 text-amber-700 border border-amber-200 hover:bg-amber-200 transition-colors"
+                    >
+                      <Shuffle size={12} /> Sortear
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* Ações globais */}
+      {canEdit && (
+        <div className="bg-white rounded-3xl border border-slate-200 p-4 shadow-sm flex flex-wrap gap-3 items-center">
+          <button
+            onClick={handleDrawAll}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold transition-colors shadow-sm shadow-amber-200"
+          >
+            <Shuffle size={16} /> Sortear todos os dias
+          </button>
+          <button
+            onClick={handleClearDraws}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-sm font-bold transition-colors"
+          >
+            <Trash2 size={16} /> Limpar sorteios
+          </button>
+          <p className="text-xs text-slate-400 ml-auto">
+            Sorteios respeitam disponibilidade e limites de horas.
+          </p>
+        </div>
+      )}
+
+      {/* Resumo de horas por servidor */}
+      {Object.keys(stats).length > 0 && (
+        <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
+          <div className="flex items-center gap-3 mb-3">
+            <Users size={16} className="text-cyan-600" />
+            <h4 className="text-sm font-black text-slate-700 uppercase tracking-wider">Resumo por servidor</h4>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
+            {Object.values(stats).map((s) => (
+              <div key={s.nome} className="rounded-2xl bg-slate-50 border border-slate-100 px-3 py-2 text-xs">
+                <p className="font-black text-slate-700 truncate">{s.nome}</p>
+                <p className="text-slate-500 mt-0.5">
+                  {s.diasTotal} dia(s) · {s.horasTotal}h total
+                </p>
+                <p className="text-slate-400">
+                  Dez: {s.horasDezembro}h · Jan: {s.horasJaneiro}h
+                </p>
+                <p className="text-slate-400">
+                  Fixos: {s.diasFixos} · Sorteio: {s.diasSorteio}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {renderMonth(dec, `Dezembro ${config.startYear}`)}
+      {renderMonth(jan, `Janeiro ${config.startYear + 1}`)}
+    </div>
+  );
+};
+
+export default RecessoEscalaPanel;
