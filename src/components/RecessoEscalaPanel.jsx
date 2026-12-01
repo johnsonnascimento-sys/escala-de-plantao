@@ -336,7 +336,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
             <Trash2 size={16} /> Limpar sorteios
           </button>
           <p className="text-xs text-slate-400 ml-auto">
-            Sorteios respeitam disponibilidade e limites de horas.
+            Sorteios de plantão equilibram as horas acumuladas, respeitando disponibilidade e limites de horas.
           </p>
         </div>
       )}
@@ -383,12 +383,8 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
                   Fixos: {s.diasFixos} · Sorteio: {s.diasSorteio}
                 </p>
                 <p className="text-cyan-700 font-semibold mt-1">
-                  Substituições: {substitutionsByServer[s.nome]?.count || 0} · Peso acumulado: {(substitutionsByServer[s.nome]?.weight || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}
+                  Substituições: {substitutionsByServer[s.nome]?.count || 0} · Pontos acumulados: {(substitutionsByServer[s.nome]?.weight || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}
                 </p>
-                <p className="font-black text-slate-800 mt-1">
-                  Pontuação geral: {(s.pontosEscala + (substitutionsByServer[s.nome]?.weight || 0)).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} pontos
-                </p>
-                <p className="text-slate-400">Plantões: {s.pontosEscala} pts (4/dia) · Substituições: {(substitutionsByServer[s.nome]?.weight || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} pts</p>
               </div>
             ))}
           </div>

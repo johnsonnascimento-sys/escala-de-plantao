@@ -291,7 +291,7 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
             </div>
           </section>
         ))}
-        <p className="text-xs text-slate-500">O peso diário considera somente o ganho positivo: (valor da substituição − FC, CJ ou GAE atual) ÷ R$ 2.498,33. Diferenças nulas ou negativas valem zero ponto; a elegibilidade permanece sob sua escolha. O sorteio compara a pontuação geral projetada após cada substituição.</p>
+        <p className="text-xs text-slate-500">O peso diário considera somente o ganho positivo: (valor da substituição − FC, CJ ou GAE atual) ÷ R$ 2.498,33. Diferenças nulas ou negativas valem zero ponto; a elegibilidade permanece sob sua escolha. O sorteio compara somente a pontuação projetada de substituições; as horas de plantão são equilibradas separadamente.</p>
       </div>
     </div>
   );

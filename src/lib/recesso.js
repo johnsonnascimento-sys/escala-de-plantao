@@ -82,11 +82,6 @@ export const getRecessoDates = (startYear) => {
   return dates;
 };
 
-// Cada dia escalado atribui quatro pontos, independentemente das horas.
-export const getRecessoDayPoints = () => 4;
-// Alias mantido para compatibilidade com consumidores anteriores.
-export const getRecessoHourPoints = getRecessoDayPoints;
-
 export const clampInt = (value, min, max, fallback) => {
   const parsed = Number.parseInt(value, 10);
   if (!Number.isFinite(parsed)) return fallback;
@@ -233,7 +228,6 @@ export const getServerRecessoStats = (config) => {
         horasDezembro: 0,
         horasJaneiro: 0,
         horasTotal: 0,
-        pontosEscala: 0,
       };
     }
     return stats[nome];
@@ -255,7 +249,6 @@ export const getServerRecessoStats = (config) => {
       if (monthKey === decKey) s.horasDezembro += entryHours;
       else if (monthKey === janKey) s.horasJaneiro += entryHours;
       s.horasTotal += entryHours;
-      s.pontosEscala += getRecessoDayPoints(dateIso);
     }
   }
 
@@ -314,15 +307,14 @@ export const drawRecessoDay = (config, dateIso, randomFn = Math.random) => {
   }
 
   const stats = getServerRecessoStats(config);
-  const substitutionPoints = getServerRecessoSubstitutionPoints(config);
   const candidates = (config.aptos || [])
     .filter((nome) => canAssignServerOnDate(config, nome, dateIso, stats).ok)
     .map((nome) => ({
       nome,
-      pontosGerais: (stats[nome]?.pontosEscala ?? 0) + (substitutionPoints[nome] || 0),
+      horasTotal: stats[nome]?.horasTotal ?? 0,
       tieBreaker: randomFn(),
     }))
-    .sort((a, b) => a.pontosGerais - b.pontosGerais || a.tieBreaker - b.tieBreaker);
+    .sort((a, b) => a.horasTotal - b.horasTotal || a.tieBreaker - b.tieBreaker);
 
   const selected = candidates.slice(0, slotsRemaining).map((c) => ({
     servidor: c.nome,
@@ -402,7 +394,6 @@ export const drawRecessoSubstitutions = (config, randomFn = Math.random) => {
     }
   }
 
-  const shiftPoints = getServerRecessoStats(config);
   for (const { data } of days) {
     const dayEntries = [...(substitutions[data] || [])];
     const assignedToday = new Set(dayEntries.map((entry) => entry.servidor));
@@ -431,8 +422,7 @@ export const drawRecessoSubstitutions = (config, randomFn = Math.random) => {
           weight: getRecessoSubstitutionWeight(config, role, name),
           tieBreaker: randomFn(),
         }))
-        .sort((a, b) => (shiftPoints[a.name]?.pontosEscala || 0) + a.balance + a.weight
-          - ((shiftPoints[b.name]?.pontosEscala || 0) + b.balance + b.weight) || a.tieBreaker - b.tieBreaker);
+        .sort((a, b) => (a.balance + a.weight) - (b.balance + b.weight) || a.tieBreaker - b.tieBreaker);
       const selected = candidates[0];
       if (!selected) {
         unfilled += 1;

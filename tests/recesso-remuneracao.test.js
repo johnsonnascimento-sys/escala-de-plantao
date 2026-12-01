@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDefaultRecessoConfig, drawRecessoSubstitutions, getRecessoSubstitutionGain, getRecessoSubstitutionWeight, getServerRecessoSubstitutionPoints, getServerRecessoStats, normalizeRecessoConfig } from "../src/lib/recesso.js";
+import { createDefaultRecessoConfig, drawRecessoDay, drawRecessoSubstitutions, getRecessoSubstitutionGain, getRecessoSubstitutionWeight, getServerRecessoSubstitutionPoints, getServerRecessoStats, normalizeRecessoConfig } from "../src/lib/recesso.js";
 
 const names = ["EMANUEL CORREA", "JEFFERSON DONIZETI", "MARCO AURELIO", "BRUNO BRUMAN", "PAULA DAVERIO", "JOHNSON TEIXEIRA"];
 const config = () => createDefaultRecessoConfig(2026, names.map((nome) => ({ nome })));
@@ -16,10 +16,10 @@ test("ganho individual desconta FC, CJ (65%) e GAE", () => {
   assert.equal(getRecessoSubstitutionGain(cfg, cj3, "BRUNO BRUMAN"), 3116.84);
 });
 
-test("sorteio compara a pontuação projetada sem duplicar pontos de plantão", () => {
+test("sorteio compara apenas os pontos projetados de substituição", () => {
   const cfg = config();
   const date = "2026-12-20";
-  cfg.escalaPorDia[date] = [{ servidor: "EMANUEL CORREA", horas: 9 }, { servidor: "JEFFERSON DONIZETI", horas: 9 }];
+  cfg.escalaPorDia[date] = [{ servidor: "EMANUEL CORREA", horas: 1 }, { servidor: "JEFFERSON DONIZETI", horas: 9 }];
   cfg.cargosSubstituicao = [{ ...cfg.cargosSubstituicao[2], elegiveis: ["EMANUEL CORREA", "JEFFERSON DONIZETI"] }];
   const result = drawRecessoSubstitutions(cfg, () => 0);
   assert.equal(result.config.substituicoesPorDia[date][0].servidor, "JEFFERSON DONIZETI");
@@ -38,15 +38,27 @@ test("elegibilidade manual não é alterada e novas referências são exigidas",
   assert.deepEqual(normalizeRecessoConfig(cfg).cargosSubstituicao[2].elegiveis, ["NOVO SERVIDOR"]);
 });
 
-test("cada dia fixo ou sorteado vale quatro pontos, qualquer que seja a carga horária", () => {
+test("dias fixos e sorteados acumulam horas, sem pontuação de plantão", () => {
   const cfg = config();
   cfg.escalaPorDia = {
     "2026-12-20": [{ servidor: "EMANUEL CORREA", tipo: "fixa", horas: 1 }, { servidor: "JEFFERSON DONIZETI", tipo: "sorteio", horas: 9 }],
     "2027-01-01": [{ servidor: "EMANUEL CORREA", tipo: "sorteio", horas: 5 }],
   };
   const stats = getServerRecessoStats(cfg);
-  assert.equal(stats["EMANUEL CORREA"].pontosEscala, 8);
+  assert.equal(stats["EMANUEL CORREA"].diasTotal, 2);
   assert.equal(stats["EMANUEL CORREA"].horasTotal, 6);
-  assert.equal(stats["JEFFERSON DONIZETI"].pontosEscala, 4);
+  assert.equal(stats["JEFFERSON DONIZETI"].diasTotal, 1);
   assert.equal(stats["JEFFERSON DONIZETI"].horasTotal, 9);
+});
+
+test("sorteio de plantão prioriza menos horas, sem interferência dos pontos de substituição", () => {
+  const cfg = config();
+  const a = "EMANUEL CORREA";
+  const b = "JEFFERSON DONIZETI";
+  cfg.aptos = [a, b];
+  cfg.servidoresPorDia = 1;
+  cfg.escalaPorDia["2026-12-20"] = [{ servidor: a, horas: 1 }, { servidor: b, horas: 9 }];
+  cfg.substituicoesPorDia["2026-12-20"] = [{ cargoId: "diretoria-secretaria", servidor: a, tipo: "manual" }];
+  const result = drawRecessoDay(cfg, "2026-12-21", () => 0);
+  assert.equal(result.added[0].servidor, a);
 });
