@@ -1,8 +1,4 @@
 import { Settings2, Users, Clock, CalendarOff, BriefcaseBusiness, Scale } from "lucide-react";
-import { DEFAULT_RECESSO_BASES, RECESSO_REMUNERACOES, getRecessoSubstitutionGain, getRecessoSubstitutionWeight } from "../lib/recesso";
-
-const money = (value) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-
 const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) => {
   const handleInt = (field, value, min, max) => {
     const parsed = Math.min(max, Math.max(min, Number.parseInt(value, 10) || min));
@@ -196,33 +192,12 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
 
         </div>
 
-        <section className="space-y-3 rounded-2xl border border-slate-200 p-4">
-          <h4 className="text-sm font-black text-slate-700">Referência remuneratória dos servidores</h4>
-          <p className="text-xs text-slate-500">Valores desde 01/07/2026 (CJ na opção de 65%). GAE do Analista C-13: 35% do vencimento básico. Confira a referência de cada servidor antes do sorteio.</p>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {servidoresList.filter((server) => config.aptos.includes(server.nome)).map((server) => (
-              <label key={server.nome} className="text-xs font-bold text-slate-600">
-                {server.nome}
-                <select value={config.basesSubstituicao?.[server.nome] ?? DEFAULT_RECESSO_BASES[server.nome] ?? ""} disabled={!canEdit}
-                  onChange={(event) => onChange({ ...config, basesSubstituicao: { ...config.basesSubstituicao, [server.nome]: event.target.value } })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-50">
-                  <option value="" disabled>Informe a referência</option>
-                  <option value="SEM">Sem FC, CJ ou GAE — R$ 0,00</option>
-                  {Object.entries(RECESSO_REMUNERACOES).map(([nivel, valor]) => (
-                    <option key={nivel} value={nivel}>{nivel === "GAE" ? "GAE (C-13)" : nivel} — {money(valor)}</option>
-                  ))}
-                </select>
-              </label>
-            ))}
-          </div>
-        </section>
-
         {(config.cargosSubstituicao || []).map((role) => (
           <section key={role.id} className="space-y-4 rounded-2xl border border-slate-200 p-4">
-            <div className="grid gap-3 md:grid-cols-[1fr_1fr_180px]">
+            <div className="grid gap-3 md:grid-cols-2">
               <label className="text-xs font-bold text-slate-600">
                 Cargo
-                <input value={role.nome} readOnly className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700" />
+                <input value={role.nome + " (" + role.nivel + ")"} readOnly className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700" />
               </label>
               <label className="text-xs font-bold text-slate-600">
                 Titular
@@ -243,10 +218,6 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
                     </option>
                   ))}
                 </select>
-              </label>
-              <label className="text-xs font-bold text-slate-600">
-                Retribuição mensal
-                <input value={role.nivel + " — " + money(RECESSO_REMUNERACOES[role.nivel])} readOnly className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700" />
               </label>
             </div>
 
@@ -276,13 +247,7 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
                         }))}
                         className="accent-cyan-600"
                       />
-                      <span className="font-semibold text-slate-700">{server.nome}
-                        <span className="block text-xs font-normal text-slate-500">
-                          {getRecessoSubstitutionGain(config, role, server.nome) === null
-                            ? "Referência não informada"
-                            : money(getRecessoSubstitutionGain(config, role, server.nome) / 30) + "/dia (diferença) · " + getRecessoSubstitutionWeight(config, role, server.nome).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " h equivalentes"}
-                        </span>
-                      </span>
+                      <span className="font-semibold text-slate-700">{server.nome}</span>
                     </label>
                   );
                 })}
@@ -291,7 +256,7 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
             </div>
           </section>
         ))}
-        <p className="text-xs text-slate-500">Uma hora equivalente corresponde ao valor diário integral da FC-4 (R$ 2.498,33 ÷ 30). A equivalência por dia de substituição é (valor mensal da substituição − FC, CJ ou GAE atual) ÷ R$ 2.498,33, limitada a zero quando não há acréscimo. Os sorteios equilibram horas reais + horas equivalentes; somente horas reais contam para horas extras e limites. A elegibilidade permanece sob sua escolha.</p>
+        <p className="text-xs text-slate-500">Cada substituição por dia conta uma vez, seja CJ-3, CJ-1 ou FC-4. Entre servidores presentes e elegíveis, o sorteio prioriza quem tem menos substituições acumuladas no recesso. Em caso de empate, a escolha é aleatória.</p>
       </div>
     </div>
   );

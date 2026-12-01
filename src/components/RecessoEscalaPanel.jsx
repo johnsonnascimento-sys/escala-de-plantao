@@ -1,6 +1,6 @@
 import { Shuffle, Pin, Trash2, PlusCircle, ChevronDown, ChevronUp, Users, Filter, CalendarDays, Table2, Grid2X2 } from "lucide-react";
 import { useState } from "react";
-import { getServerRecessoStats, canAssignServerOnDate, drawRecessoDay, clearRecessoDraws, drawRecessoSubstitutions, clearRecessoSubstitutionProposals, getRecessoDates } from "../lib/recesso";
+import { getServerRecessoStats, getServerRecessoSubstitutionCounts, canAssignServerOnDate, drawRecessoDay, clearRecessoDraws, drawRecessoSubstitutions, clearRecessoSubstitutionProposals, getRecessoDates } from "../lib/recesso";
 
 const WEEKDAYS_PT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
@@ -61,16 +61,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
   const dates = getRecessoDates(config.startYear);
   const stats = getServerRecessoStats(config);
   const substitutionRoles = config.cargosSubstituicao || [];
-  const substitutionsByServer = Object.values(config.substituicoesPorDia || {})
-    .flat()
-    .reduce((acc, entry) => {
-      if (!entry?.servidor) return acc;
-      const current = acc[entry.servidor] || { count: 0, weight: 0 };
-      current.count += 1;
-      current.weight += Number(entry.pesoEquilibrio) || 0;
-      acc[entry.servidor] = current;
-      return acc;
-    }, {});
+  const substitutionsByServer = getServerRecessoSubstitutionCounts(config);
   const activeServerFilter = config.aptos.includes(selectedServer) ? selectedServer : "Todos";
 
   const removeEntry = (dateIso, servidorNome) => {
@@ -133,10 +124,6 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
 
   const handleDrawSubstitutions = () => {
     const result = drawRecessoSubstitutions(config);
-    if (result.error) {
-      setSubstitutionMessage(result.error);
-      return;
-    }
     onChange(result.config);
     setSubstitutionMessage(
       `${result.total} proposta(s) sorteada(s).${result.unfilled ? ` ${result.unfilled} cargo(s)/dia sem candidato elegível presente.` : ""}`,
@@ -336,7 +323,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
             <Trash2 size={16} /> Limpar sorteios
           </button>
           <p className="text-xs text-slate-400 ml-auto">
-            Sorteios comparam horas reais de plantão + horas equivalentes de substituição. Apenas as horas reais contam para os limites.
+            O sorteio de plantão equilibra as horas trabalhadas. O sorteio de substituição equilibra a quantidade de substituições, separadamente.
           </p>
         </div>
       )}
@@ -356,7 +343,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
             >
               <Trash2 size={15} /> Limpar propostas
             </button>
-            <p className="text-xs text-cyan-900">Se o titular não estiver na escala do dia ou estiver substituindo uma função de maior valor, a cobertura será sorteada entre os servidores presentes e elegíveis.</p>
+            <p className="text-xs text-cyan-900">Se o titular não estiver na escala do dia ou estiver substituindo um cargo superior, a cobertura será sorteada entre os servidores presentes e elegíveis.</p>
           </div>
           {substitutionMessage && <p className="mt-3 text-xs font-semibold text-cyan-900">{substitutionMessage}</p>}
         </div>
@@ -383,10 +370,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
                   Fixos: {s.diasFixos} · Sorteio: {s.diasSorteio}
                 </p>
                 <p className="text-cyan-700 font-semibold mt-1">
-                  Substituições: {substitutionsByServer[s.nome]?.count || 0} · {(substitutionsByServer[s.nome]?.weight || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}h equivalentes
-                </p>
-                <p className="font-black text-slate-800 mt-1">
-                  Total para equilíbrio: {(s.horasTotal + (substitutionsByServer[s.nome]?.weight || 0)).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}h
+                  Substituições: {substitutionsByServer[s.nome] || 0}
                 </p>
               </div>
             ))}
