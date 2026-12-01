@@ -6,11 +6,34 @@ export const DEFAULT_RECESSO_LIMITS = {
   horasLimiteMes: 30,
 };
 
+// Tabela vigente desde 01/07/2026: CJ na opção de 65%; FC integral.
+export const RECESSO_REMUNERACOES = { FC1: 1312.57, FC2: 1526.19, FC3: 1776.07, FC4: 2498.33, CJ1: 7715.50, CJ2: 9528.82, CJ3: 10832.34, GAE: 3512.43 };
+export const DEFAULT_RECESSO_BASES = {
+  "ANDRE LUIS": "FC2", "BRUNO BRUMAN": "CJ1", "CLAUDIA MARIA": "FC2",
+  "EMANUEL CORREA": "FC1", "JEFFERSON DONIZETI": "FC3", "JEFFERSON FARIA": "FC3",
+  "JOHNSON TEIXEIRA": "FC4", "MARCO AURELIO": "GAE", "MARIA LUCIA": "FC2", "PAULA DAVERIO": "CJ3",
+};
 export const DEFAULT_RECESSO_SUBSTITUTION_ROLES = [
-  { id: "diretoria-secretaria", nome: "Diretoria de Secretaria", titular: "PAULA DAVERIO", exigeDireito: true, pesoEquilibrio: 4.71 },
-  { id: "assessoria-juridica", nome: "Chefia da Assessoria Jurídica", titular: "BRUNO BRUMAN", exigeDireito: true, pesoEquilibrio: 3.36 },
-  { id: "setor-administrativo", nome: "Chefia do Setor Administrativo", titular: "JOHNSON TEIXEIRA", exigeDireito: false, pesoEquilibrio: 1 },
+  { id: "diretoria-secretaria", nome: "Diretoria de Secretaria", titular: "PAULA DAVERIO", exigeDireito: true, nivel: "CJ3" },
+  { id: "assessoria-juridica", nome: "Chefia da Assessoria Jurídica", titular: "BRUNO BRUMAN", exigeDireito: true, nivel: "CJ1" },
+  { id: "setor-administrativo", nome: "Chefia do Setor Administrativo", titular: "JOHNSON TEIXEIRA", exigeDireito: false, nivel: "FC4" },
 ];
+export const getRecessoBase = (config, nome) => {
+  const nivel = config.basesSubstituicao?.[nome] ?? DEFAULT_RECESSO_BASES[nome];
+  return nivel === "SEM" ? 0 : RECESSO_REMUNERACOES[nivel] ?? null;
+};
+export const getRecessoSubstitutionGain = (config, role, nome) => {
+  const base = getRecessoBase(config, nome);
+  const valor = RECESSO_REMUNERACOES[role?.nivel];
+  return base === null || valor === undefined ? null : Math.round((valor - base) * 100) / 100;
+};
+// 1 ponto equivale à FC4 integral por um dia; não atribui pontos por vantagem inexistente.
+export const getRecessoSubstitutionWeight = (config, role, nome) => {
+  const diferenca = getRecessoSubstitutionGain(config, role, nome);
+  return diferenca === null ? null : Math.max(0, diferenca) / RECESSO_REMUNERACOES.FC4;
+};
+export const getMissingRecessoBases = (config) => [...new Set((config.cargosSubstituicao || [])
+  .flatMap((role) => role.elegiveis || []).filter((nome) => config.aptos.includes(nome) && getRecessoBase(config, nome) === null))];
 
 export const formatRecessoId = (startYear) => `${startYear}/${startYear + 1}`;
 
@@ -95,6 +118,7 @@ export const createDefaultRecessoConfig = (startYear, servidores = []) => {
     // { [dataISO]: Array<{ servidor: string, tipo: "fixa" | "sorteio" }> }
     escalaPorDia: {},
     cargosSubstituicao,
+    basesSubstituicao: { ...DEFAULT_RECESSO_BASES },
     substituicoesPorDia: {},
   };
 };
@@ -137,13 +161,16 @@ export const normalizeRecessoConfig = (raw, fallbackStartYear = 2026) => {
       nome: defaultRole.nome,
       titular: String(saved?.titular ?? defaultRole.titular),
       exigeDireito: defaultRole.exigeDireito,
-      pesoEquilibrio: clampWeight(saved?.pesoEquilibrio, 0.01, 100, defaultRole.pesoEquilibrio),
       elegiveis: Array.isArray(saved?.elegiveis)
         ? [...new Set(saved.elegiveis.filter(Boolean).map(String))].filter((name) => name !== String(saved?.titular ?? defaultRole.titular))
         : (defaultRole.id === "setor-administrativo" ? aptos.filter((name) => name !== defaultRole.titular) : []),
     };
   });
 
+  const basesSubstituicao = { ...DEFAULT_RECESSO_BASES };
+  for (const [nome, nivel] of Object.entries(raw?.basesSubstituicao || {})) {
+    if (nivel === "SEM" || Object.hasOwn(RECESSO_REMUNERACOES, nivel)) basesSubstituicao[nome] = nivel;
+  }
   const substituicoesPorDia = {};
   if (raw?.substituicoesPorDia && typeof raw.substituicoesPorDia === "object") {
     for (const [dateIso, entries] of Object.entries(raw.substituicoesPorDia)) {
@@ -156,7 +183,7 @@ export const normalizeRecessoConfig = (raw, fallbackStartYear = 2026) => {
             titular: String(entry.titular || ""),
             servidor: String(entry.servidor),
             tipo: entry.tipo === "manual" ? "manual" : "proposta",
-            pesoEquilibrio: clampWeight(entry.pesoEquilibrio, 0.01, 100, 1),
+            pesoEquilibrio: getRecessoSubstitutionWeight({ basesSubstituicao }, cargosSubstituicao.find((role) => role.id === entry.cargoId), entry.servidor) ?? 0,
           }));
       }
     }
@@ -172,6 +199,7 @@ export const normalizeRecessoConfig = (raw, fallbackStartYear = 2026) => {
     indisponiveisPorServidor,
     escalaPorDia,
     cargosSubstituicao,
+    basesSubstituicao,
     substituicoesPorDia,
   };
 };
@@ -236,7 +264,7 @@ export const getServerRecessoSubstitutionPoints = (config) => {
   for (const entries of Object.values(config.substituicoesPorDia || {})) {
     for (const entry of entries || []) {
       if (!entry?.servidor) continue;
-      points[entry.servidor] = (points[entry.servidor] || 0) + clampWeight(entry.pesoEquilibrio, 0.01, 100, 1);
+      points[entry.servidor] = (points[entry.servidor] || 0) + (getRecessoSubstitutionWeight(config, (config.cargosSubstituicao || []).find((role) => role.id === entry.cargoId), entry.servidor) ?? 0);
     }
   }
   return points;
@@ -353,6 +381,8 @@ export const clearRecessoDraws = (config) => {
 };
 
 export const drawRecessoSubstitutions = (config, randomFn = Math.random) => {
+  const missing = getMissingRecessoBases(config);
+  if (missing.length) return { config, total: 0, unfilled: 0, error: "Informe a referência remuneratória de: " + missing.join(", ") };
   const roles = config.cargosSubstituicao || [];
   const substitutions = Object.fromEntries(
     Object.entries(config.substituicoesPorDia || {}).map(([date, entries]) => [date, (entries || []).filter((entry) => entry.tipo === "manual")]),
@@ -365,7 +395,7 @@ export const drawRecessoSubstitutions = (config, randomFn = Math.random) => {
   for (const entries of Object.values(config.substituicoesPorDia || {})) {
     for (const entry of entries || []) {
       if (entry.tipo !== "manual") continue;
-      balance.set(entry.servidor, (balance.get(entry.servidor) || 0) + clampWeight(entry.pesoEquilibrio, 0.01, 100, 1));
+      balance.set(entry.servidor, (balance.get(entry.servidor) || 0) + (getRecessoSubstitutionWeight(config, roles.find((role) => role.id === entry.cargoId), entry.servidor) ?? 0));
     }
   }
 
@@ -375,17 +405,17 @@ export const drawRecessoSubstitutions = (config, randomFn = Math.random) => {
     const assignedToday = new Set(dayEntries.map((entry) => entry.servidor));
     const staffOnDuty = new Set((config.escalaPorDia?.[data] || []).map((entry) => entry.servidor));
     const orderedRoles = [...roles].sort((a, b) =>
-      clampWeight(b.pesoEquilibrio, 0.01, 100, 1) - clampWeight(a.pesoEquilibrio, 0.01, 100, 1)
+      RECESSO_REMUNERACOES[b.nivel] - RECESSO_REMUNERACOES[a.nivel]
       || a.id.localeCompare(b.id),
     );
 
     for (const role of orderedRoles) {
       if (dayEntries.some((entry) => entry.cargoId === role.id)) continue;
-      const roleWeight = clampWeight(role.pesoEquilibrio, 0.01, 100, 1);
+      const roleValue = RECESSO_REMUNERACOES[role.nivel];
       const titularOccupiedByHigherRole = dayEntries.some((entry) => {
         if (entry.servidor !== role.titular) return false;
         const assignedRole = roles.find((candidateRole) => candidateRole.id === entry.cargoId);
-        return assignedRole && clampWeight(assignedRole.pesoEquilibrio, 0.01, 100, 1) > roleWeight;
+        return assignedRole && RECESSO_REMUNERACOES[assignedRole.nivel] > roleValue;
       });
       if (staffOnDuty.has(role.titular) && !titularOccupiedByHigherRole) continue;
 
@@ -394,10 +424,12 @@ export const drawRecessoSubstitutions = (config, randomFn = Math.random) => {
         .filter((name) => name !== role.titular && (role.elegiveis || []).includes(name) && !assignedToday.has(name))
         .map((name) => ({
           name,
-          balance: (shiftPoints[name]?.pontosEscala || 0) + (balance.get(name) || 0),
+          balance: (balance.get(name) || 0),
+          weight: getRecessoSubstitutionWeight(config, role, name),
           tieBreaker: randomFn(),
         }))
-        .sort((a, b) => a.balance - b.balance || a.tieBreaker - b.tieBreaker);
+        .sort((a, b) => (shiftPoints[a.name]?.pontosEscala || 0) + a.balance + a.weight
+          - ((shiftPoints[b.name]?.pontosEscala || 0) + b.balance + b.weight) || a.tieBreaker - b.tieBreaker);
       const selected = candidates[0];
       if (!selected) {
         unfilled += 1;
@@ -410,11 +442,11 @@ export const drawRecessoSubstitutions = (config, randomFn = Math.random) => {
         titular: role.titular,
         servidor: selected.name,
         tipo: "proposta",
-        pesoEquilibrio: role.pesoEquilibrio,
+        pesoEquilibrio: selected.weight,
       };
       dayEntries.push(assignment);
       assignedToday.add(selected.name);
-      balance.set(selected.name, selected.balance + clampWeight(role.pesoEquilibrio, 0.01, 100, 1));
+      balance.set(selected.name, selected.balance + selected.weight);
       total += 1;
     }
     if (dayEntries.length > 0) substitutions[data] = dayEntries;

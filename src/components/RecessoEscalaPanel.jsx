@@ -67,7 +67,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
       if (!entry?.servidor) return acc;
       const current = acc[entry.servidor] || { count: 0, weight: 0 };
       current.count += 1;
-      current.weight += Number(entry.pesoEquilibrio) || 1;
+      current.weight += Number(entry.pesoEquilibrio) || 0;
       acc[entry.servidor] = current;
       return acc;
     }, {});
@@ -133,6 +133,10 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
 
   const handleDrawSubstitutions = () => {
     const result = drawRecessoSubstitutions(config);
+    if (result.error) {
+      setSubstitutionMessage(result.error);
+      return;
+    }
     onChange(result.config);
     setSubstitutionMessage(
       `${result.total} proposta(s) sorteada(s).${result.unfilled ? ` ${result.unfilled} cargo(s)/dia sem candidato elegível presente.` : ""}`,
@@ -352,7 +356,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
             >
               <Trash2 size={15} /> Limpar propostas
             </button>
-            <p className="text-xs text-cyan-900">Se o titular não estiver na escala do dia ou estiver substituindo uma função de maior peso, a cobertura será sorteada entre os servidores presentes e elegíveis.</p>
+            <p className="text-xs text-cyan-900">Se o titular não estiver na escala do dia ou estiver substituindo uma função de maior valor, a cobertura será sorteada entre os servidores presentes e elegíveis.</p>
           </div>
           {substitutionMessage && <p className="mt-3 text-xs font-semibold text-cyan-900">{substitutionMessage}</p>}
         </div>

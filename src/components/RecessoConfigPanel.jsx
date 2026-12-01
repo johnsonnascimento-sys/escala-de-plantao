@@ -1,5 +1,7 @@
-import { Settings2, Users, Clock, CalendarOff, BriefcaseBusiness, Scale, RotateCcw } from "lucide-react";
-import { DEFAULT_RECESSO_SUBSTITUTION_ROLES } from "../lib/recesso";
+import { Settings2, Users, Clock, CalendarOff, BriefcaseBusiness, Scale } from "lucide-react";
+import { DEFAULT_RECESSO_BASES, RECESSO_REMUNERACOES, getRecessoSubstitutionGain, getRecessoSubstitutionWeight } from "../lib/recesso";
+
+const money = (value) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) => {
   const handleInt = (field, value, min, max) => {
@@ -33,17 +35,6 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
       role.id === roleId ? updater(role) : role,
     );
     onChange({ ...config, cargosSubstituicao });
-  };
-
-  const resetSubstitutionWeights = () => {
-    const defaultsById = new Map(DEFAULT_RECESSO_SUBSTITUTION_ROLES.map((role) => [role.id, role.pesoEquilibrio]));
-    onChange({
-      ...config,
-      cargosSubstituicao: (config.cargosSubstituicao || []).map((role) => ({
-        ...role,
-        pesoEquilibrio: defaultsById.get(role.id) ?? role.pesoEquilibrio,
-      })),
-    });
   };
 
   const recessoDates = (() => {
@@ -202,10 +193,29 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
               <p className="mt-1 text-xs text-slate-500">O sistema gera uma proposta depois da escala diária. A designação formal é feita em seguida.</p>
             </div>
           </div>
-          <button type="button" disabled={!canEdit} onClick={resetSubstitutionWeights} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
-            <RotateCcw size={14} /> Restaurar pesos padrão
-          </button>
+
         </div>
+
+        <section className="space-y-3 rounded-2xl border border-slate-200 p-4">
+          <h4 className="text-sm font-black text-slate-700">Referência remuneratória dos servidores</h4>
+          <p className="text-xs text-slate-500">Valores desde 01/07/2026 (CJ na opção de 65%). GAE do Analista C-13: 35% do vencimento básico. Confira a referência de cada servidor antes do sorteio.</p>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {servidoresList.filter((server) => config.aptos.includes(server.nome)).map((server) => (
+              <label key={server.nome} className="text-xs font-bold text-slate-600">
+                {server.nome}
+                <select value={config.basesSubstituicao?.[server.nome] ?? DEFAULT_RECESSO_BASES[server.nome] ?? ""} disabled={!canEdit}
+                  onChange={(event) => onChange({ ...config, basesSubstituicao: { ...config.basesSubstituicao, [server.nome]: event.target.value } })}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-50">
+                  <option value="" disabled>Informe a referência</option>
+                  <option value="SEM">Sem FC, CJ ou GAE — R$ 0,00</option>
+                  {Object.entries(RECESSO_REMUNERACOES).map(([nivel, valor]) => (
+                    <option key={nivel} value={nivel}>{nivel === "GAE" ? "GAE (C-13)" : nivel} — {money(valor)}</option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+        </section>
 
         {(config.cargosSubstituicao || []).map((role) => (
           <section key={role.id} className="space-y-4 rounded-2xl border border-slate-200 p-4">
@@ -235,25 +245,8 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
                 </select>
               </label>
               <label className="text-xs font-bold text-slate-600">
-                Peso de equilíbrio
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  min="0,01"
-                  max="100"
-                  value={String(role.pesoEquilibrio).replace(".", ",")}
-                  disabled={!canEdit}
-                  onChange={(event) => {
-                    const value = event.target.value.replace(/[^\d.,]/g, "").replace(/(,|\.)(?=.*[,.])/g, "");
-                    updateSubstitutionRole(role.id, (current) => ({ ...current, pesoEquilibrio: value === "" || value === "," || value === "." ? current.pesoEquilibrio : value.replace(",", ".") }));
-                  }}
-                  onBlur={() => updateSubstitutionRole(role.id, (current) => {
-                    const parsed = Number(String(current.pesoEquilibrio).replace(",", "."));
-                    const normalized = Number.isFinite(parsed) ? Math.round(Math.min(100, Math.max(0.01, parsed)) * 100) / 100 : 1;
-                    return { ...current, pesoEquilibrio: normalized };
-                  })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 disabled:bg-slate-50"
-                />
+                Retribuição mensal
+                <input value={role.nivel + " — " + money(RECESSO_REMUNERACOES[role.nivel])} readOnly className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700" />
               </label>
             </div>
 
@@ -283,7 +276,13 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
                         }))}
                         className="accent-cyan-600"
                       />
-                      <span className="font-semibold text-slate-700">{server.nome}</span>
+                      <span className="font-semibold text-slate-700">{server.nome}
+                        <span className="block text-xs font-normal text-slate-500">
+                          {getRecessoSubstitutionGain(config, role, server.nome) === null
+                            ? "Referência não informada"
+                            : money(getRecessoSubstitutionGain(config, role, server.nome) / 30) + "/dia (diferença) · " + getRecessoSubstitutionWeight(config, role, server.nome).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " pts"}
+                        </span>
+                      </span>
                     </label>
                   );
                 })}
@@ -292,7 +291,7 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
             </div>
           </section>
         ))}
-        <p className="text-xs text-slate-500">O peso é proporcional ao valor da substituição. Padrões: Diretoria 4,71; Assessoria Jurídica 3,36; Setor Administrativo 1,00. O sorteio distribui as propostas pelo total ponderado de cada servidor.</p>
+        <p className="text-xs text-slate-500">O peso diário considera somente o ganho positivo: (valor da substituição − FC, CJ ou GAE atual) ÷ R$ 2.498,33. Diferenças nulas ou negativas valem zero ponto; a elegibilidade permanece sob sua escolha. O sorteio compara a pontuação geral projetada após cada substituição.</p>
       </div>
     </div>
   );
