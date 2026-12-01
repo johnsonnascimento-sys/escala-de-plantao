@@ -27,7 +27,8 @@ export const getRecessoSubstitutionGain = (config, role, nome) => {
   const valor = RECESSO_REMUNERACOES[role?.nivel];
   return base === null || valor === undefined ? null : Math.round((valor - base) * 100) / 100;
 };
-// 1 ponto equivale à FC4 integral por um dia; não atribui pontos por vantagem inexistente.
+// Uma hora equivalente corresponde à FC4 integral por dia (valor mensal / 30).
+// A equivalência é usada apenas para o balanceamento, nunca como hora trabalhada.
 export const getRecessoSubstitutionWeight = (config, role, nome) => {
   const diferenca = getRecessoSubstitutionGain(config, role, nome);
   return diferenca === null ? null : Math.max(0, diferenca) / RECESSO_REMUNERACOES.FC4;
@@ -255,7 +256,7 @@ export const getServerRecessoStats = (config) => {
   return stats;
 };
 
-export const getServerRecessoSubstitutionPoints = (config) => {
+export const getServerRecessoSubstitutionHours = (config) => {
   const points = {};
   for (const entries of Object.values(config.substituicoesPorDia || {})) {
     for (const entry of entries || []) {
@@ -265,6 +266,9 @@ export const getServerRecessoSubstitutionPoints = (config) => {
   }
   return points;
 };
+
+// Alias para consumidores anteriores; a unidade agora é hora equivalente.
+export const getServerRecessoSubstitutionPoints = getServerRecessoSubstitutionHours;
 
 export const isServerAvailableOnDate = (config, servidorNome, dateIso) => {
   if (!(config.aptos || []).includes(servidorNome)) return false;
@@ -307,14 +311,15 @@ export const drawRecessoDay = (config, dateIso, randomFn = Math.random) => {
   }
 
   const stats = getServerRecessoStats(config);
+  const substitutionHours = getServerRecessoSubstitutionHours(config);
   const candidates = (config.aptos || [])
     .filter((nome) => canAssignServerOnDate(config, nome, dateIso, stats).ok)
     .map((nome) => ({
       nome,
-      horasTotal: stats[nome]?.horasTotal ?? 0,
+      horasEquilibrio: (stats[nome]?.horasTotal ?? 0) + (substitutionHours[nome] || 0),
       tieBreaker: randomFn(),
     }))
-    .sort((a, b) => a.horasTotal - b.horasTotal || a.tieBreaker - b.tieBreaker);
+    .sort((a, b) => a.horasEquilibrio - b.horasEquilibrio || a.tieBreaker - b.tieBreaker);
 
   const selected = candidates.slice(0, slotsRemaining).map((c) => ({
     servidor: c.nome,
@@ -394,6 +399,7 @@ export const drawRecessoSubstitutions = (config, randomFn = Math.random) => {
     }
   }
 
+  const shiftStats = getServerRecessoStats(config);
   for (const { data } of days) {
     const dayEntries = [...(substitutions[data] || [])];
     const assignedToday = new Set(dayEntries.map((entry) => entry.servidor));
@@ -422,7 +428,8 @@ export const drawRecessoSubstitutions = (config, randomFn = Math.random) => {
           weight: getRecessoSubstitutionWeight(config, role, name),
           tieBreaker: randomFn(),
         }))
-        .sort((a, b) => (a.balance + a.weight) - (b.balance + b.weight) || a.tieBreaker - b.tieBreaker);
+        .sort((a, b) => ((shiftStats[a.name]?.horasTotal || 0) + a.balance + a.weight)
+          - ((shiftStats[b.name]?.horasTotal || 0) + b.balance + b.weight) || a.tieBreaker - b.tieBreaker);
       const selected = candidates[0];
       if (!selected) {
         unfilled += 1;

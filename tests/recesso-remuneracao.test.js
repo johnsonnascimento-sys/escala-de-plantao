@@ -16,16 +16,17 @@ test("ganho individual desconta FC, CJ (65%) e GAE", () => {
   assert.equal(getRecessoSubstitutionGain(cfg, cj3, "BRUNO BRUMAN"), 3116.84);
 });
 
-test("sorteio compara apenas os pontos projetados de substituição", () => {
+test("sorteio de substituição compara horas reais e equivalentes projetadas", () => {
   const cfg = config();
   const date = "2026-12-20";
   cfg.escalaPorDia[date] = [{ servidor: "EMANUEL CORREA", horas: 1 }, { servidor: "JEFFERSON DONIZETI", horas: 9 }];
   cfg.cargosSubstituicao = [{ ...cfg.cargosSubstituicao[2], elegiveis: ["EMANUEL CORREA", "JEFFERSON DONIZETI"] }];
   const result = drawRecessoSubstitutions(cfg, () => 0);
-  assert.equal(result.config.substituicoesPorDia[date][0].servidor, "JEFFERSON DONIZETI");
-  assert.equal(result.config.substituicoesPorDia[date][0].pesoEquilibrio, 722.26 / 2498.33);
+  assert.equal(result.config.substituicoesPorDia[date][0].servidor, "EMANUEL CORREA");
+  assert.equal(result.config.substituicoesPorDia[date][0].pesoEquilibrio, 1185.76 / 2498.33);
   const normalized = normalizeRecessoConfig(result.config);
-  assert.equal(getServerRecessoSubstitutionPoints(normalized)["JEFFERSON DONIZETI"], 722.26 / 2498.33);
+  assert.equal(getServerRecessoSubstitutionPoints(normalized)["EMANUEL CORREA"], 1185.76 / 2498.33);
+  assert.equal(getServerRecessoStats(normalized)["EMANUEL CORREA"].horasTotal, 1);
 });
 
 test("elegibilidade manual não é alterada e novas referências são exigidas", () => {
@@ -51,14 +52,16 @@ test("dias fixos e sorteados acumulam horas, sem pontuação de plantão", () =>
   assert.equal(stats["JEFFERSON DONIZETI"].horasTotal, 9);
 });
 
-test("sorteio de plantão prioriza menos horas, sem interferência dos pontos de substituição", () => {
+test("sorteio de plantão prioriza menos horas de equilíbrio, incluindo equivalências", () => {
   const cfg = config();
   const a = "EMANUEL CORREA";
   const b = "JEFFERSON DONIZETI";
   cfg.aptos = [a, b];
   cfg.servidoresPorDia = 1;
-  cfg.escalaPorDia["2026-12-20"] = [{ servidor: a, horas: 1 }, { servidor: b, horas: 9 }];
+  cfg.escalaPorDia["2026-12-20"] = [{ servidor: a, horas: 8 }, { servidor: b, horas: 9 }];
   cfg.substituicoesPorDia["2026-12-20"] = [{ cargoId: "diretoria-secretaria", servidor: a, tipo: "manual" }];
   const result = drawRecessoDay(cfg, "2026-12-21", () => 0);
-  assert.equal(result.added[0].servidor, a);
+  assert.equal(result.added[0].servidor, b);
+  assert.equal(getServerRecessoStats(result.config)[a].horasTotal, 8);
+  assert.equal(getServerRecessoStats(result.config)[b].horasTotal, 18);
 });

@@ -336,7 +336,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
             <Trash2 size={16} /> Limpar sorteios
           </button>
           <p className="text-xs text-slate-400 ml-auto">
-            Sorteios de plantão equilibram as horas acumuladas, respeitando disponibilidade e limites de horas.
+            Sorteios comparam horas reais de plantão + horas equivalentes de substituição. Apenas as horas reais contam para os limites.
           </p>
         </div>
       )}
@@ -374,7 +374,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
               <div key={s.nome} className="rounded-2xl bg-slate-50 border border-slate-100 px-3 py-2 text-xs">
                 <p className="font-black text-slate-700 truncate">{s.nome}</p>
                 <p className="text-slate-500 mt-0.5">
-                  {s.diasTotal} dia(s) · {s.horasTotal}h total
+                  {s.diasTotal} dia(s) · {s.horasTotal}h reais de plantão
                 </p>
                 <p className="text-slate-400">
                   Dez: {s.horasDezembro}h · Jan: {s.horasJaneiro}h
@@ -383,7 +383,10 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
                   Fixos: {s.diasFixos} · Sorteio: {s.diasSorteio}
                 </p>
                 <p className="text-cyan-700 font-semibold mt-1">
-                  Substituições: {substitutionsByServer[s.nome]?.count || 0} · Pontos acumulados: {(substitutionsByServer[s.nome]?.weight || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}
+                  Substituições: {substitutionsByServer[s.nome]?.count || 0} · {(substitutionsByServer[s.nome]?.weight || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}h equivalentes
+                </p>
+                <p className="font-black text-slate-800 mt-1">
+                  Total para equilíbrio: {(s.horasTotal + (substitutionsByServer[s.nome]?.weight || 0)).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}h
                 </p>
               </div>
             ))}

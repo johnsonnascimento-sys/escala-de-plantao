@@ -280,7 +280,7 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
                         <span className="block text-xs font-normal text-slate-500">
                           {getRecessoSubstitutionGain(config, role, server.nome) === null
                             ? "Referência não informada"
-                            : money(getRecessoSubstitutionGain(config, role, server.nome) / 30) + "/dia (diferença) · " + getRecessoSubstitutionWeight(config, role, server.nome).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " pts"}
+                            : money(getRecessoSubstitutionGain(config, role, server.nome) / 30) + "/dia (diferença) · " + getRecessoSubstitutionWeight(config, role, server.nome).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " h equivalentes"}
                         </span>
                       </span>
                     </label>
@@ -291,7 +291,7 @@ const RecessoConfigPanel = ({ config, servidoresGlobais, onChange, canEdit }) =>
             </div>
           </section>
         ))}
-        <p className="text-xs text-slate-500">O peso diário considera somente o ganho positivo: (valor da substituição − FC, CJ ou GAE atual) ÷ R$ 2.498,33. Diferenças nulas ou negativas valem zero ponto; a elegibilidade permanece sob sua escolha. O sorteio compara somente a pontuação projetada de substituições; as horas de plantão são equilibradas separadamente.</p>
+        <p className="text-xs text-slate-500">Uma hora equivalente corresponde ao valor diário integral da FC-4 (R$ 2.498,33 ÷ 30). A equivalência por dia de substituição é (valor mensal da substituição − FC, CJ ou GAE atual) ÷ R$ 2.498,33, limitada a zero quando não há acréscimo. Os sorteios equilibram horas reais + horas equivalentes; somente horas reais contam para horas extras e limites. A elegibilidade permanece sob sua escolha.</p>
       </div>
     </div>
   );
