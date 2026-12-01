@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDefaultRecessoConfig, drawRecessoDay, drawRecessoSubstitutions, getServerRecessoSubstitutionCounts, getServerRecessoStats, normalizeRecessoConfig } from "../src/lib/recesso.js";
+import { createDefaultRecessoConfig, drawRecessoDay, drawRecessoSubstitutions, getServerRecessoSubstitutionCounts, getServerRecessoStats, normalizeRecessoConfig, getRecessoShiftCandidates, editRecessoShift, getRecessoSubstitutionCandidates, editRecessoSubstitution, clearRecessoDraws, clearRecessoSubstitutionProposals } from "../src/lib/recesso.js";
 
 const names = ["ANDRE LUIS", "EMANUEL CORREA", "JEFFERSON DONIZETI", "MARCO AURELIO", "BRUNO BRUMAN", "PAULA DAVERIO", "JOHNSON TEIXEIRA"];
 const config = () => createDefaultRecessoConfig(2026, names.map((nome) => ({ nome })));
@@ -86,4 +86,65 @@ test("novo sorteio mantém substituições manuais e descarta propostas anterior
   assert.equal(result.config.substituicoesPorDia["2026-12-20"][0].tipo, "manual");
   assert.equal(result.config.substituicoesPorDia["2026-12-21"][0].servidor, b);
   assert.deepEqual(getServerRecessoSubstitutionCounts(result.config), { [a]: 1, [b]: 1 });
+});
+
+test("edita servidor em plantão preenchido, preserva horário e não duplica presença", () => {
+  const cfg = config();
+  const date = "2026-12-20";
+  const a = "EMANUEL CORREA", b = "JEFFERSON DONIZETI", c = "ANDRE LUIS";
+  cfg.servidoresPorDia = 2;
+  cfg.escalaPorDia[date] = [{ servidor: a, tipo: "sorteio", horas: 5 }, assign(b)];
+  assert.equal(getRecessoShiftCandidates(cfg, date, a, 5).includes(b), false);
+  const edited = editRecessoShift(cfg, date, a, c, 5);
+  assert.equal(edited.error, undefined);
+  assert.deepEqual(edited.config.escalaPorDia[date][0], { servidor: c, tipo: "fixa", horas: 5 });
+  assert.equal(editRecessoShift(cfg, date, a, b, 5).error !== undefined, true);
+  assert.equal(editRecessoShift(cfg, date, "", c, 5).error !== undefined, true);
+  assert.equal(editRecessoShift(cfg, "2026-12-01", a, c, 5).error !== undefined, true);
+});
+
+test("edição manual respeita indisponibilidade e saldo mensal de horas", () => {
+  const cfg = config();
+  const date = "2026-12-21";
+  const a = "EMANUEL CORREA", b = "ANDRE LUIS";
+  cfg.horasLimiteMes = 10;
+  cfg.escalaPorDia["2026-12-20"] = [assign(a,9)];
+  cfg.indisponiveisPorServidor[b] = [date];
+  assert.equal(editRecessoShift(cfg, date, "", a, 2).error !== undefined, true);
+  assert.equal(editRecessoShift(cfg, date, "", b, 1).error !== undefined, true);
+  const result = editRecessoShift(cfg, date, "", a, 1);
+  assert.equal(result.error, undefined);
+  assert.equal(getServerRecessoStats(result.config)[a].horasTotal, 10);
+});
+
+test("edição de substituição permite somente presentes e elegíveis, sem duplicar cargo", () => {
+  const cfg = config();
+  const date = "2026-12-20";
+  const a = "EMANUEL CORREA", b = "ANDRE LUIS", c = "JEFFERSON DONIZETI";
+  cfg.escalaPorDia[date] = [{ servidor: a, tipo: "sorteio", horas: 9 }, { servidor: b, tipo: "sorteio", horas: 9 }];
+  cfg.cargosSubstituicao[0].elegiveis = [a,c];
+  cfg.cargosSubstituicao[2].elegiveis = [a,b];
+  assert.deepEqual(getRecessoSubstitutionCandidates(cfg, date, "diretoria-secretaria"), [a]);
+  assert.equal(editRecessoSubstitution(cfg, date, "diretoria-secretaria", b).error !== undefined, true);
+  const selected = editRecessoSubstitution(cfg, date, "diretoria-secretaria", a).config;
+  assert.equal(selected.substituicoesPorDia[date][0].tipo, "manual");
+  assert.equal(selected.escalaPorDia[date][0].tipo, "fixa");
+  assert.equal(editRecessoSubstitution(selected, date, "setor-administrativo", a).error !== undefined, true);
+  const withSecond = editRecessoSubstitution(selected, date, "setor-administrativo", b).config;
+  const cleared = clearRecessoSubstitutionProposals(clearRecessoDraws(withSecond));
+  assert.equal(cleared.substituicoesPorDia[date].length, 2);
+  assert.equal(cleared.escalaPorDia[date].length, 2);
+  assert.equal(editRecessoSubstitution(withSecond, date, "diretoria-secretaria", "").config.substituicoesPorDia[date].length, 1);
+});
+
+test("trocar plantão remove substituição vinculada ao servidor retirado", () => {
+  const cfg = config();
+  const date = "2026-12-20";
+  const a = "EMANUEL CORREA", b = "ANDRE LUIS";
+  cfg.escalaPorDia[date] = [assign(a)];
+  cfg.substituicoesPorDia[date] = [{ servidor: a, cargoId: "setor-administrativo", tipo: "manual" }];
+  const edited = editRecessoShift(cfg, date, a, b, 9);
+  assert.equal(edited.removedSubstitutions, 1);
+  assert.deepEqual(edited.config.substituicoesPorDia[date], []);
+  assert.equal(edited.config.escalaPorDia[date][0].servidor, b);
 });

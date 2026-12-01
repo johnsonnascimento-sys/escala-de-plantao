@@ -267,6 +267,77 @@ export const canAssignServerOnDate = (config, servidorNome, dateIso, statsMap = 
   return { ok: true, reason: null };
 };
 
+// Manual edits keep provenance internal so new draws do not overwrite a
+// deliberate assignment. The public views show the final assignments only.
+const validRecessoDay = (config, dateIso) => getRecessoDates(config.startYear).some(({ data }) => data === dateIso);
+
+export const getRecessoShiftCandidates = (config, dateIso, previousName = "", hours = config.horasLimiteDia) => {
+  const entries = config.escalaPorDia?.[dateIso] || [];
+  const stats = getServerRecessoStats(config);
+  const monthField = dateIso.slice(5, 7) === "12" ? "horasDezembro" : "horasJaneiro";
+  const previous = entries.find((entry) => entry.servidor === previousName);
+  const previousHours = previous ? clampInt(previous.horas, 1, config.horasLimiteDia, config.horasLimiteDia) : 0;
+  return (config.aptos || []).filter((name) => {
+    if (!isServerAvailableOnDate(config, name, dateIso)) return false;
+    if (entries.some((entry) => entry.servidor === name && name !== previousName)) return false;
+    const used = (stats[name]?.[monthField] || 0) - (name === previousName ? previousHours : 0);
+    return used + hours <= config.horasLimiteMes;
+  });
+};
+
+export const editRecessoShift = (config, dateIso, previousName, nextName, rawHours = config.horasLimiteDia) => {
+  const fail = (error) => ({ config, error });
+  if (!validRecessoDay(config, dateIso)) return fail("Data fora do recesso.");
+  const entries = config.escalaPorDia?.[dateIso] || [];
+  const previous = entries.find((entry) => entry.servidor === previousName);
+  if (previousName && !previous) return fail("Plantão não encontrado.");
+  if (!previousName && nextName && entries.length >= config.servidoresPorDia) return fail("Limite de servidores do dia atingido.");
+  const hours = Number(rawHours);
+  if (nextName && (!Number.isInteger(hours) || hours < 1 || hours > config.horasLimiteDia)) return fail("Quantidade de horas fora do limite diário.");
+  if (nextName && !getRecessoShiftCandidates(config, dateIso, previousName, hours).includes(nextName)) return fail("Servidor indisponível, já escalado ou sem saldo de horas.");
+  const nextEntries = previousName
+    ? entries.flatMap((entry) => entry.servidor !== previousName ? [entry] : nextName ? [{ servidor: nextName, tipo: "fixa", horas: hours }] : [])
+    : [...entries, ...(nextName ? [{ servidor: nextName, tipo: "fixa", horas: hours }] : [])];
+  const nextSubs = config.substituicoesPorDia?.[dateIso] || [];
+  const removed = previousName && previousName !== nextName ? nextSubs.filter((entry) => entry.servidor === previousName) : [];
+  return {
+    config: {
+      ...config,
+      escalaPorDia: { ...config.escalaPorDia, [dateIso]: nextEntries },
+      substituicoesPorDia: { ...config.substituicoesPorDia, [dateIso]: nextSubs.filter((entry) => !removed.includes(entry)) },
+    },
+    removedSubstitutions: removed.length,
+  };
+};
+
+export const getRecessoSubstitutionCandidates = (config, dateIso, cargoId) => {
+  const role = (config.cargosSubstituicao || []).find((item) => item.id === cargoId);
+  if (!role) return [];
+  const assigned = new Set((config.substituicoesPorDia?.[dateIso] || []).filter((entry) => entry.cargoId !== cargoId).map((entry) => entry.servidor));
+  return (config.escalaPorDia?.[dateIso] || []).map((entry) => entry.servidor)
+    .filter((name) => name !== role.titular && (role.elegiveis || []).includes(name) && !assigned.has(name));
+};
+
+export const editRecessoSubstitution = (config, dateIso, cargoId, nextName) => {
+  const fail = (error) => ({ config, error });
+  if (!validRecessoDay(config, dateIso)) return fail("Data fora do recesso.");
+  const role = (config.cargosSubstituicao || []).find((item) => item.id === cargoId);
+  if (!role) return fail("Cargo não encontrado.");
+  if (nextName && !getRecessoSubstitutionCandidates(config, dateIso, cargoId).includes(nextName)) {
+    return fail("O substituto deve estar escalado, ser elegível e não acumular outra substituição no dia.");
+  }
+  const entries = (config.substituicoesPorDia?.[dateIso] || []).filter((entry) => entry.cargoId !== cargoId);
+  if (nextName) entries.push({ cargoId, cargo: role.nome, titular: role.titular, servidor: nextName, tipo: "manual" });
+  return {
+    config: {
+      ...config,
+      substituicoesPorDia: { ...config.substituicoesPorDia, [dateIso]: entries },
+      // Uma substituição manual também preserva o plantão correspondente.
+      escalaPorDia: nextName ? { ...config.escalaPorDia, [dateIso]: (config.escalaPorDia?.[dateIso] || []).map((entry) => entry.servidor === nextName ? { ...entry, tipo: "fixa" } : entry) } : config.escalaPorDia,
+    },
+  };
+};
+
 export const drawRecessoDay = (config, dateIso, randomFn = Math.random) => {
   const currentDay = [...(config.escalaPorDia?.[dateIso] || [])];
   const slotsRemaining = Math.max(0, config.servidoresPorDia - currentDay.length);
