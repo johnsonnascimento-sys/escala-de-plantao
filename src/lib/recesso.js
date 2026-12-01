@@ -82,7 +82,10 @@ export const getRecessoDates = (startYear) => {
   return dates;
 };
 
-export const getRecessoHourPoints = () => 4;
+// Cada dia escalado atribui quatro pontos, independentemente das horas.
+export const getRecessoDayPoints = () => 4;
+// Alias mantido para compatibilidade com consumidores anteriores.
+export const getRecessoHourPoints = getRecessoDayPoints;
 
 export const clampInt = (value, min, max, fallback) => {
   const parsed = Number.parseInt(value, 10);
@@ -252,7 +255,7 @@ export const getServerRecessoStats = (config) => {
       if (monthKey === decKey) s.horasDezembro += entryHours;
       else if (monthKey === janKey) s.horasJaneiro += entryHours;
       s.horasTotal += entryHours;
-      s.pontosEscala += entryHours * getRecessoHourPoints(dateIso);
+      s.pontosEscala += getRecessoDayPoints(dateIso);
     }
   }
 

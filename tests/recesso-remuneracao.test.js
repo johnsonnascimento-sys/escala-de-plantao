@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDefaultRecessoConfig, drawRecessoSubstitutions, getRecessoSubstitutionGain, getRecessoSubstitutionWeight, getServerRecessoSubstitutionPoints, normalizeRecessoConfig } from "../src/lib/recesso.js";
+import { createDefaultRecessoConfig, drawRecessoSubstitutions, getRecessoSubstitutionGain, getRecessoSubstitutionWeight, getServerRecessoSubstitutionPoints, getServerRecessoStats, normalizeRecessoConfig } from "../src/lib/recesso.js";
 
 const names = ["EMANUEL CORREA", "JEFFERSON DONIZETI", "MARCO AURELIO", "BRUNO BRUMAN", "PAULA DAVERIO", "JOHNSON TEIXEIRA"];
 const config = () => createDefaultRecessoConfig(2026, names.map((nome) => ({ nome })));
@@ -36,4 +36,17 @@ test("elegibilidade manual não é alterada e novas referências são exigidas",
   cfg.basesSubstituicao["NOVO SERVIDOR"] = "SEM";
   assert.equal(drawRecessoSubstitutions(cfg).error, undefined);
   assert.deepEqual(normalizeRecessoConfig(cfg).cargosSubstituicao[2].elegiveis, ["NOVO SERVIDOR"]);
+});
+
+test("cada dia fixo ou sorteado vale quatro pontos, qualquer que seja a carga horária", () => {
+  const cfg = config();
+  cfg.escalaPorDia = {
+    "2026-12-20": [{ servidor: "EMANUEL CORREA", tipo: "fixa", horas: 1 }, { servidor: "JEFFERSON DONIZETI", tipo: "sorteio", horas: 9 }],
+    "2027-01-01": [{ servidor: "EMANUEL CORREA", tipo: "sorteio", horas: 5 }],
+  };
+  const stats = getServerRecessoStats(cfg);
+  assert.equal(stats["EMANUEL CORREA"].pontosEscala, 8);
+  assert.equal(stats["EMANUEL CORREA"].horasTotal, 6);
+  assert.equal(stats["JEFFERSON DONIZETI"].pontosEscala, 4);
+  assert.equal(stats["JEFFERSON DONIZETI"].horasTotal, 9);
 });

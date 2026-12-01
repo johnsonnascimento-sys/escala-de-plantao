@@ -388,7 +388,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
                 <p className="font-black text-slate-800 mt-1">
                   Pontuação geral: {(s.pontosEscala + (substitutionsByServer[s.nome]?.weight || 0)).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} pontos
                 </p>
-                <p className="text-slate-400">Plantões: {s.pontosEscala} pts · Substituições: {(substitutionsByServer[s.nome]?.weight || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} pts</p>
+                <p className="text-slate-400">Plantões: {s.pontosEscala} pts (4/dia) · Substituições: {(substitutionsByServer[s.nome]?.weight || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} pts</p>
               </div>
             ))}
           </div>
