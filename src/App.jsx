@@ -263,7 +263,7 @@ const TabFeriados = () => (
         <Info size={20} className="text-indigo-600" />
         <h3 className="font-bold text-indigo-900">Cronograma de feriados e pontos facultativos - 2026</h3>
       </div>
-      <p className="text-xs text-indigo-700 leading-relaxed italic">Baseado na Portaria do Foro da 2a CJM no 1115 consolidada com a Portaria STM no 11682.</p>
+      <p className="text-xs text-indigo-700 leading-relaxed italic">Baseado na Portaria - Diretoria do Foro da 2ª CJM 1115 (4747475) consolidada com a Portaria STM nº 11682 (4742243).</p>
     </div>
 
     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
