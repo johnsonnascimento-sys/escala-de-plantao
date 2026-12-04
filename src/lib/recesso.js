@@ -19,6 +19,13 @@ const rolePriority = (id) => {
   return index === -1 ? Number.MAX_SAFE_INTEGER : index;
 };
 
+export const isRecessoRoleCoveredByHolder = (role, staffOnDuty, substitutions, roles) =>
+  staffOnDuty.has(role.titular) && !substitutions.some((entry) => {
+    if (entry.servidor !== role.titular) return false;
+    const assignedRole = roles.find((candidateRole) => candidateRole.id === entry.cargoId);
+    return assignedRole && rolePriority(assignedRole.id) < rolePriority(role.id);
+  });
+
 export const formatRecessoId = (startYear) => `${startYear}/${startYear + 1}`;
 
 export const parseRecessoStartYear = (recessoId) => {
@@ -446,13 +453,7 @@ export const drawRecessoSubstitutions = (config, randomFn = Math.random) => {
 
     for (const role of orderedRoles) {
       if (dayEntries.some((entry) => entry.cargoId === role.id)) continue;
-      const priority = rolePriority(role.id);
-      const titularOccupiedByHigherRole = dayEntries.some((entry) => {
-        if (entry.servidor !== role.titular) return false;
-        const assignedRole = roles.find((candidateRole) => candidateRole.id === entry.cargoId);
-        return assignedRole && rolePriority(assignedRole.id) < priority;
-      });
-      if (staffOnDuty.has(role.titular) && !titularOccupiedByHigherRole) continue;
+      if (isRecessoRoleCoveredByHolder(role, staffOnDuty, dayEntries, roles)) continue;
 
       const candidates = (config.escalaPorDia?.[data] || [])
         .map((entry) => entry.servidor)

@@ -1,6 +1,6 @@
 import { Shuffle, Trash2, Users, Filter, CalendarDays, Table2, Grid2X2, PencilLine, Check } from "lucide-react";
 import { useState } from "react";
-import { getServerRecessoStats, getServerRecessoSubstitutionCounts, canAssignServerOnDate, drawRecessoDay, clearRecessoDraws, drawRecessoSubstitutions, clearRecessoSubstitutionProposals, getRecessoDates, getRecessoShiftCandidates, editRecessoShift, getRecessoSubstitutionCandidates, editRecessoSubstitution } from "../lib/recesso";
+import { getServerRecessoStats, getServerRecessoSubstitutionCounts, canAssignServerOnDate, drawRecessoDay, clearRecessoDraws, drawRecessoSubstitutions, clearRecessoSubstitutionProposals, getRecessoDates, getRecessoShiftCandidates, editRecessoShift, getRecessoSubstitutionCandidates, editRecessoSubstitution, isRecessoRoleCoveredByHolder } from "../lib/recesso";
 
 const WEEKDAYS_PT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
@@ -131,8 +131,15 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
     setSubstitutionMessage("Propostas de substituição removidas.");
   };
 
-  const dec = dates.filter((d) => d.data.includes("-12-"));
-  const jan = dates.filter((d) => d.data.includes("-01-"));
+  const visibleDays = dates.map((day) => ({
+    ...day,
+    shifts: config.escalaPorDia?.[day.data] || [],
+    substitutions: config.substituicoesPorDia?.[day.data] || [],
+  })).filter(({ shifts }) =>
+    activeServerFilter === "Todos" || shifts.some((entry) => entry.servidor === activeServerFilter),
+  );
+  const dec = visibleDays.filter((d) => d.data.includes("-12-"));
+  const jan = visibleDays.filter((d) => d.data.includes("-01-"));
   const serverByName = new Map(servidoresGlobais.map((server) => [server.nome, server]));
 
   const tableRows = new Map();
@@ -159,17 +166,13 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
         <h4 className="text-xs font-black uppercase tracking-widest text-slate-500">{monthLabel}</h4>
       </div>
       <div className="divide-y divide-slate-100">
-        {monthDates
-          .filter(({ data }) => activeServerFilter === "Todos" || (config.escalaPorDia?.[data] || []).some((entry) => entry.servidor === activeServerFilter))
-          .map(({ data, shortLabel, weekday }) => {
-          const entries = config.escalaPorDia?.[data] || [];
+        {monthDates.map(({ data, shortLabel, weekday, shifts: entries, substitutions }) => {
           const filled = entries.length;
           const capacity = config.servidoresPorDia;
           const isFull = filled >= capacity;
           const eligibles = (config.aptos || []).filter(
             (nome) => canAssignServerOnDate(config, nome, data).ok,
           );
-          const substitutions = config.substituicoesPorDia?.[data] || [];
 
           return (
             <div key={data} className="p-4 flex flex-col md:flex-row md:items-start gap-3">
@@ -414,13 +417,14 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
       {viewMode === "matriz" && (
         <div className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm">
           <div className="border-b border-slate-200 bg-slate-50 px-4 py-3">
-            <h4 className="text-sm font-black uppercase tracking-wider text-slate-700">Substituições por dia e cargo</h4>
+            <h4 className="text-sm font-black uppercase tracking-wider text-slate-700">Plantões e cobertura de cargos por dia</h4>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] border-collapse text-left text-sm">
               <thead className="bg-slate-100 text-slate-700">
                 <tr>
                   <th className="sticky left-0 z-10 border border-slate-300 bg-slate-100 px-3 py-3 font-bold">Data</th>
+                  <th className="border border-slate-300 px-3 py-3 font-bold">Plantão</th>
                   {substitutionRoles.map((role) => (
                     <th key={role.id} className="border border-slate-300 px-3 py-3 font-bold">
                       {role.nome}
@@ -429,24 +433,28 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
                 </tr>
               </thead>
               <tbody>
-                {dates.map(({ data, label }) => {
-                  const entries = config.substituicoesPorDia?.[data] || [];
+                {visibleDays.map(({ data, label, shifts, substitutions }) => {
+                  const staffOnDuty = new Set(shifts.map((entry) => entry.servidor));
                   return (
                     <tr key={data} className="odd:bg-white even:bg-slate-50">
                       <th className="sticky left-0 border border-slate-300 bg-inherit px-3 py-2 font-semibold whitespace-nowrap">{label}</th>
+                      <td className="border border-slate-300 px-3 py-2 text-xs text-slate-600">
+                        {shifts.length ? (
+                          <ul className="space-y-1">
+                            {shifts.map((entry) => (
+                              <li key={entry.servidor}>{entry.servidor} · {entry.horas ?? config.horasLimiteDia}h</li>
+                            ))}
+                          </ul>
+                        ) : "—"}
+                      </td>
                       {substitutionRoles.map((role) => {
-                        const replacement = entries.find((entry) => entry.cargoId === role.id);
-                        const visibleReplacement = replacement && (activeServerFilter === "Todos" || replacement.servidor === activeServerFilter);
-                        const displayedName = visibleReplacement
-                          ? replacement.servidor
-                          : replacement
-                            ? null
-                            : role.titular;
+                        const replacement = substitutions.find((entry) => entry.cargoId === role.id);
+                        const holderCovers = !replacement && isRecessoRoleCoveredByHolder(role, staffOnDuty, substitutions, substitutionRoles);
                         return (
                           <td key={role.id} className="border border-slate-300 px-3 py-2 text-center">
                             {editing ? renderSubstitutionSelect(data, role, replacement) : (
                               <span className="text-xs text-slate-600">
-                                {displayedName || "—"}
+                                {replacement?.servidor || (holderCovers ? `${role.titular} (titular)` : "—")}
                               </span>
                             )}
                           </td>
@@ -458,7 +466,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
               </tbody>
             </table>
           </div>
-          {activeServerFilter !== "Todos" && <p className="border-t border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-500">Exibindo os titulares e as substituições feitas por {activeServerFilter}.</p>}
+          {activeServerFilter !== "Todos" && <p className="border-t border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-500">Exibindo os dias de plantão de {activeServerFilter}.</p>}
         </div>
       )}
       {viewMode === "tabela" && (
