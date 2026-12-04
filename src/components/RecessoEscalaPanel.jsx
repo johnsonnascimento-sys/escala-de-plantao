@@ -437,12 +437,17 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
                       {substitutionRoles.map((role) => {
                         const replacement = entries.find((entry) => entry.cargoId === role.id);
                         const visibleReplacement = replacement && (activeServerFilter === "Todos" || replacement.servidor === activeServerFilter);
-                        const titular = replacement?.titular || role.titular;
+                        const displayedName = visibleReplacement
+                          ? replacement.servidor
+                          : replacement
+                            ? null
+                            : role.titular;
                         return (
-                          <td key={role.id} className="space-y-1 border border-slate-300 px-3 py-2 text-center">
-                            <p className="text-xs text-slate-600">Titular: {titular || "Não informado"}</p>
-                            {editing ? renderSubstitutionSelect(data, role, replacement) : visibleReplacement && (
-                              <p className="font-semibold text-slate-800">Substituto: {replacement.servidor}</p>
+                          <td key={role.id} className="border border-slate-300 px-3 py-2 text-center">
+                            {editing ? renderSubstitutionSelect(data, role, replacement) : (
+                              <span className={visibleReplacement ? "font-semibold text-slate-800" : "text-xs text-slate-600"}>
+                                {displayedName || "—"}
+                              </span>
                             )}
                           </td>
                         );
