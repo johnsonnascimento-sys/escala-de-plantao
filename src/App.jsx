@@ -165,6 +165,9 @@ const TabEscala = ({ servidores, servidorSelecionado, setServidorSelecionado, me
           ))}
           {plantoesFiltrados.length === 0 && <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">Nenhum plantao encontrado para o filtro atual.</div>}
         </div>
+        <footer className="mt-10 border-t border-slate-200 py-4 text-center text-xs text-slate-400">
+          Versão {import.meta.env.VITE_APP_VERSION} · Commit em {import.meta.env.VITE_LAST_UPDATE_BRASILIA}
+        </footer>
       </div>
 
       <div className="space-y-6">
