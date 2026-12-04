@@ -1,5 +1,7 @@
-import { Shuffle, Trash2, Users, Filter, CalendarDays, Table2, Grid2X2, PencilLine, Check } from "lucide-react";
-import { useState } from "react";
+import { Shuffle, Trash2, Users, Filter, CalendarDays, Table2, Grid2X2, PencilLine, Check, Download } from "lucide-react";
+import { useRef, useState } from "react";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 import { getServerRecessoStats, getServerRecessoSubstitutionCounts, canAssignServerOnDate, drawRecessoDay, clearRecessoDraws, drawRecessoSubstitutions, clearRecessoSubstitutionProposals, getRecessoDates, getRecessoShiftCandidates, editRecessoShift, getRecessoSubstitutionCandidates, editRecessoSubstitution, isRecessoRoleCoveredByHolder } from "../lib/recesso";
 
 const WEEKDAYS_PT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -48,6 +50,9 @@ const RecessoEntry = ({ entry, dateIso, editing, candidates, onChangeServer, onR
 );
 
 const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] }) => {
+  const plantaoTableRef = useRef(null);
+  const matrixTableRef = useRef(null);
+  const substitutionTableRef = useRef(null);
   const [selectedServer, setSelectedServer] = useState("Todos");
   const [viewMode, setViewMode] = useState("calendario");
   const [substitutionMessage, setSubstitutionMessage] = useState("");
@@ -59,6 +64,44 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
   const substitutionRoles = config.cargosSubstituicao || [];
   const substitutionsByServer = getServerRecessoSubstitutionCounts(config);
   const activeServerFilter = !editing && config.aptos.includes(selectedServer) ? selectedServer : "Todos";
+
+  const exportPdf = () => {
+    const isMatrix = viewMode === "matriz";
+    const period = `${config.startYear}/${Number(config.startYear) + 1}`;
+    const title = isMatrix ? "Matriz do recesso" : "Tabela do recesso";
+    const sections = isMatrix
+      ? [[matrixTableRef.current, "Plantões e cobertura de cargos por dia"]]
+      : [[plantaoTableRef.current, "Plantões por servidor"], [substitutionTableRef.current, "Substituições"]];
+    const doc = new jsPDF("l", "mm", "a4");
+
+    sections.forEach(([table, heading], index) => {
+      if (index > 0) doc.addPage();
+      doc.setFontSize(15);
+      doc.text(`${title} ${period}`, 14, 15);
+      doc.setFontSize(11);
+      doc.text(heading, 14, 22);
+      doc.text(`Servidor: ${activeServerFilter}`, 14, 28);
+      const body = Array.from(table.tBodies[0].rows, (row) =>
+        Array.from(row.cells, (cell) => ({
+          content: cell.querySelector("ul")
+            ? Array.from(cell.querySelectorAll("li"), (item) => item.textContent.trim()).join("\n")
+            : cell.textContent.trim(),
+          colSpan: cell.colSpan,
+          styles: cell.querySelector("strong") && !cell.querySelector("ul") ? { fontStyle: "bold" } : {},
+        })),
+      );
+      autoTable(doc, {
+        head: [Array.from(table.tHead.rows[0].cells, (cell) => cell.textContent.trim())],
+        body,
+        startY: 33,
+        theme: "grid",
+        styles: { fontSize: 9, overflow: "linebreak" },
+        rowPageBreak: "avoid",
+      });
+    });
+
+    doc.save(`recesso-${period.replace("/", "-")}-${viewMode}.pdf`);
+  };
 
   const changeShift = (dateIso, previousName, nextName, hours) => {
     if (!editing) return;
@@ -304,6 +347,12 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
               <Grid2X2 size={14} /> Matriz
             </button>
           </div>
+          {viewMode !== "calendario" && !editing && (
+            <button type="button" onClick={exportPdf}
+              className="inline-flex self-end items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
+              <Download size={14} /> Exportar PDF
+            </button>
+          )}
         </div>
       </div>
 
@@ -394,7 +443,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
       {viewMode === "tabela" && (
         <div className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+            <table ref={plantaoTableRef} className="w-full min-w-[760px] border-collapse text-left text-sm">
               <thead className="bg-slate-100 text-slate-700">
                 <tr>
                   <th className="border border-slate-300 px-3 py-3 font-bold">Servidor</th>
@@ -430,7 +479,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
             <h4 className="text-sm font-black uppercase tracking-wider text-slate-700">Plantões e cobertura de cargos por dia</h4>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+            <table ref={matrixTableRef} className="w-full min-w-[760px] border-collapse text-left text-sm">
               <thead className="bg-slate-100 text-slate-700">
                 <tr>
                   <th className="sticky left-0 z-10 border border-slate-300 bg-slate-100 px-3 py-3 font-bold">Data</th>
@@ -486,7 +535,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
             <h4 className="text-sm font-black uppercase tracking-wider text-slate-700">Substituições</h4>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[700px] border-collapse text-left text-sm">
+            <table ref={substitutionTableRef} className="w-full min-w-[700px] border-collapse text-left text-sm">
               <thead className="bg-slate-100 text-slate-700">
                 <tr>
                   <th className="border border-slate-300 px-3 py-3 font-bold">Data</th>
