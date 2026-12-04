@@ -131,13 +131,23 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
     setSubstitutionMessage("Propostas de substituição removidas.");
   };
 
-  const visibleDays = dates.map((day) => ({
+  const scheduleDays = dates.map((day) => ({
     ...day,
     shifts: config.escalaPorDia?.[day.data] || [],
     substitutions: config.substituicoesPorDia?.[day.data] || [],
-  })).filter(({ shifts }) =>
+  }));
+  const visibleDays = scheduleDays.filter(({ shifts }) =>
     activeServerFilter === "Todos" || shifts.some((entry) => entry.servidor === activeServerFilter),
   );
+  const matrixDays = scheduleDays.filter(({ shifts, substitutions }) =>
+    activeServerFilter === "Todos"
+    || shifts.some((entry) => entry.servidor === activeServerFilter)
+    || substitutionRoles.some((role) =>
+      substitutions.find((entry) => entry.cargoId === role.id)?.servidor === activeServerFilter,
+    ),
+  );
+  const renderMatrixName = (name) =>
+    name === activeServerFilter && activeServerFilter !== "Todos" ? <strong>{name}</strong> : name;
   const dec = visibleDays.filter((d) => d.data.includes("-12-"));
   const jan = visibleDays.filter((d) => d.data.includes("-01-"));
   const serverByName = new Map(servidoresGlobais.map((server) => [server.nome, server]));
@@ -433,7 +443,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
                 </tr>
               </thead>
               <tbody>
-                {visibleDays.map(({ data, label, shifts, substitutions }) => {
+                {matrixDays.map(({ data, label, shifts, substitutions }) => {
                   const staffOnDuty = new Set(shifts.map((entry) => entry.servidor));
                   return (
                     <tr key={data} className="odd:bg-white even:bg-slate-50">
@@ -442,7 +452,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
                         {shifts.length ? (
                           <ul className="space-y-1">
                             {shifts.map((entry) => (
-                              <li key={entry.servidor}>{entry.servidor}</li>
+                              <li key={entry.servidor}>{renderMatrixName(entry.servidor)}</li>
                             ))}
                           </ul>
                         ) : "—"}
@@ -450,11 +460,12 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
                       {substitutionRoles.map((role) => {
                         const replacement = substitutions.find((entry) => entry.cargoId === role.id);
                         const holderCovers = !replacement && isRecessoRoleCoveredByHolder(role, staffOnDuty, substitutions, substitutionRoles);
+                        const name = replacement?.servidor || (holderCovers ? role.titular : "—");
                         return (
                           <td key={role.id} className="border border-slate-300 px-3 py-2 text-center">
                             {editing ? renderSubstitutionSelect(data, role, replacement) : (
                               <span className="text-xs text-slate-600">
-                                {replacement?.servidor || (holderCovers ? `${role.titular} (titular)` : "—")}
+                                {renderMatrixName(name)}{holderCovers && " (titular)"}
                               </span>
                             )}
                           </td>
@@ -466,7 +477,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
               </tbody>
             </table>
           </div>
-          {activeServerFilter !== "Todos" && <p className="border-t border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-500">Exibindo os dias de plantão de {activeServerFilter}.</p>}
+          {activeServerFilter !== "Todos" && <p className="border-t border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-500">Exibindo os dias em que {activeServerFilter} aparece na matriz.</p>}
         </div>
       )}
       {viewMode === "tabela" && (
@@ -506,7 +517,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
           </div>
         </div>
       )}
-      {activeServerFilter !== "Todos" && !Object.values(config.escalaPorDia || {}).some((entries) => entries.some((entry) => entry.servidor === activeServerFilter)) && (
+      {activeServerFilter !== "Todos" && (viewMode === "matriz" ? matrixDays.length === 0 : visibleDays.length === 0) && (
         <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
           {activeServerFilter} ainda não está escalado neste recesso.
         </div>
