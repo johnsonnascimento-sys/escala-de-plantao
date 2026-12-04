@@ -442,7 +442,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
                         {shifts.length ? (
                           <ul className="space-y-1">
                             {shifts.map((entry) => (
-                              <li key={entry.servidor}>{entry.servidor} · {entry.horas ?? config.horasLimiteDia}h</li>
+                              <li key={entry.servidor}>{entry.servidor}</li>
                             ))}
                           </ul>
                         ) : "—"}
