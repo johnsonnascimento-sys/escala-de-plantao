@@ -423,7 +423,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
                   <th className="sticky left-0 z-10 border border-slate-300 bg-slate-100 px-3 py-3 font-bold">Data</th>
                   {substitutionRoles.map((role) => (
                     <th key={role.id} className="border border-slate-300 px-3 py-3 font-bold">
-                      {role.nome}<span className="block text-[11px] font-normal text-slate-500">Titular: {role.titular}</span>
+                      {role.nome}
                     </th>
                   ))}
                 </tr>
@@ -436,10 +436,14 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
                       <th className="sticky left-0 border border-slate-300 bg-inherit px-3 py-2 font-semibold whitespace-nowrap">{label}</th>
                       {substitutionRoles.map((role) => {
                         const replacement = entries.find((entry) => entry.cargoId === role.id);
-                        const visible = replacement && (activeServerFilter === "Todos" || replacement.servidor === activeServerFilter);
+                        const visibleReplacement = replacement && (activeServerFilter === "Todos" || replacement.servidor === activeServerFilter);
+                        const titular = replacement?.titular || role.titular;
                         return (
-                          <td key={role.id} className="border border-slate-300 px-3 py-2 text-center">
-                            {editing ? renderSubstitutionSelect(data, role, replacement) : visible ? <span className="font-semibold text-slate-800">{replacement.servidor}</span> : <span className="text-slate-300">—</span>}
+                          <td key={role.id} className="space-y-1 border border-slate-300 px-3 py-2 text-center">
+                            <p className="text-xs text-slate-600">Titular: {titular || "Não informado"}</p>
+                            {editing ? renderSubstitutionSelect(data, role, replacement) : visibleReplacement && (
+                              <p className="font-semibold text-slate-800">Substituto: {replacement.servidor}</p>
+                            )}
                           </td>
                         );
                       })}
@@ -449,7 +453,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
               </tbody>
             </table>
           </div>
-          {activeServerFilter !== "Todos" && <p className="border-t border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-500">Exibindo apenas as células em que {activeServerFilter} é o substituto.</p>}
+          {activeServerFilter !== "Todos" && <p className="border-t border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-500">Exibindo os titulares e as substituições feitas por {activeServerFilter}.</p>}
         </div>
       )}
       {viewMode === "tabela" && (
