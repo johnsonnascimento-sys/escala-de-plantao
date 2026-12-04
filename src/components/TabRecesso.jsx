@@ -13,7 +13,7 @@ const TabRecesso = ({ recessos, onSave, servidoresGlobais, canEdit }) => {
   const [activeRecessoId, setActiveRecessoId] = useState(
     () => recessoIds[0] || formatRecessoId(CURRENT_YEAR),
   );
-  const [activeSection, setActiveSection] = useState("config"); // "config" | "escala"
+  const [activeSection, setActiveSection] = useState("escala");
   const [newYearInput, setNewYearInput] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
   const [addError, setAddError] = useState("");
@@ -184,17 +184,8 @@ const TabRecesso = ({ recessos, onSave, servidoresGlobais, canEdit }) => {
           {/* Sub-navegação */}
           <div className="flex gap-1 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm w-fit">
             <button
-              onClick={() => setActiveSection("config")}
-              className={`flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold transition-all ${
-                activeSection === "config"
-                  ? "bg-cyan-600 text-white shadow-sm"
-                  : "text-slate-500 hover:bg-slate-50"
-              }`}
-            >
-              <Settings2 size={14} /> Configurações
-            </button>
-            <button
               onClick={() => setActiveSection("escala")}
+              aria-pressed={activeSection === "escala"}
               className={`flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold transition-all ${
                 activeSection === "escala"
                   ? "bg-cyan-600 text-white shadow-sm"
@@ -202,6 +193,17 @@ const TabRecesso = ({ recessos, onSave, servidoresGlobais, canEdit }) => {
               }`}
             >
               <Calendar size={14} /> Escala
+            </button>
+            <button
+              onClick={() => setActiveSection("config")}
+              aria-pressed={activeSection === "config"}
+              className={`flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold transition-all ${
+                activeSection === "config"
+                  ? "bg-cyan-600 text-white shadow-sm"
+                  : "text-slate-500 hover:bg-slate-50"
+              }`}
+            >
+              <Settings2 size={14} /> Configurações
             </button>
           </div>
 
