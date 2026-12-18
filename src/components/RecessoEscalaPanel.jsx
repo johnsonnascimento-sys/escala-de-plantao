@@ -541,7 +541,7 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
                           <td key={role.id} className="border border-slate-300 px-3 py-2 text-center">
                             {editing ? renderSubstitutionSelect(data, role, replacement) : (
                               <span className="text-xs text-slate-600">
-                                {renderMatrixName(name)}{holderCovers && " (titular)"}
+                                {renderMatrixName(name)}
                               </span>
                             )}
                           </td>
