@@ -12,13 +12,14 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "classnames": "^2.5.1",
     "@supabase/supabase-js": "^2.54.0",
+    "classnames": "^2.5.1",
     "jspdf": "^4.1.0",
     "jspdf-autotable": "^5.0.7",
     "lucide-react": "^0.563.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

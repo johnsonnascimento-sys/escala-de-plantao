@@ -65,6 +65,27 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
   const substitutionsByServer = getServerRecessoSubstitutionCounts(config);
   const activeServerFilter = !editing && config.aptos.includes(selectedServer) ? selectedServer : "Todos";
 
+  const exportExcel = async () => {
+    const XLSX = await import("xlsx");
+    const workbook = XLSX.utils.book_new();
+    const sections = viewMode === "matriz"
+      ? [[matrixTableRef.current, "Matriz"]]
+      : [[plantaoTableRef.current, "Plantões"], [substitutionTableRef.current, "Substituições"]];
+    sections.forEach(([table, name]) => {
+      const rows = Array.from(table.rows, (row) => Array.from(row.cells, (cell) =>
+        cell.querySelector("ul")
+          ? Array.from(cell.querySelectorAll("li"), (item) => item.textContent.trim()).join("\n")
+          : cell.textContent.trim(),
+      ));
+      const sheet = XLSX.utils.aoa_to_sheet(rows);
+      sheet["!cols"] = rows[0].map((heading, index) => ({
+        wch: Math.min(60, Math.max(14, heading.length + 2, ...rows.slice(1).map((row) => (row[index] || "").length + 2))),
+      }));
+      XLSX.utils.book_append_sheet(workbook, sheet, name);
+    });
+    XLSX.writeFile(workbook, `recesso-${config.startYear}-${Number(config.startYear) + 1}-${viewMode}.xlsx`);
+  };
+
   const exportPdf = () => {
     const isMatrix = viewMode === "matriz";
     const period = `${config.startYear}/${Number(config.startYear) + 1}`;
@@ -348,10 +369,16 @@ const RecessoEscalaPanel = ({ config, onChange, canEdit, servidoresGlobais = [] 
             </button>
           </div>
           {viewMode !== "calendario" && !editing && (
+            <div className="flex flex-wrap gap-2 self-end">
             <button type="button" onClick={exportPdf}
               className="inline-flex self-end items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
               <Download size={14} /> Exportar PDF
             </button>
+            <button type="button" onClick={exportExcel}
+              className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-50">
+              <Download size={14} /> Exportar Excel
+            </button>
+            </div>
           )}
         </div>
       </div>
